@@ -5,6 +5,7 @@ ksp = "2.3.16"
 composeBom = "2026.02.01"
 activityCompose = "1.13.1"
 room = "2.8.5"
+libRecur = "0.17.1"
 coroutines = "1.11.0"
 junit = "4.13.2"
 robolectric = "4.18.1"
@@ -21,6 +22,7 @@ androidx-room-testing = { module = "androidx.room:room-testing", version.ref = "
 androidx-test-core = { module = "androidx.test:core", version.ref = "testCore" }
 androidx-test-runner = { module = "androidx.test:runner", version.ref = "testCore" }
 kotlinx-coroutines-test = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-test", version.ref = "coroutines" }
+lib-recur = { module = "org.dmfs:lib-recur", version.ref = "libRecur" }
 junit = { module = "junit:junit", version.ref = "junit" }
 robolectric = { module = "org.robolectric:robolectric", version.ref = "robolectric" }
 
