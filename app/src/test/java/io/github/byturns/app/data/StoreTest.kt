@@ -89,6 +89,25 @@ class StoreTest {
         assertEquals(listOf(22 to Outcome.OPEN), rows("shower"))
     }
 
+    @Test fun checklistsCanBeReorderedAndPutBack() = runTest {
+        suspend fun names() = store.lists.checklists().map { it.id }
+        store.saveChecklist(chores)
+        store.saveChecklist(chores.copy(id = "morning"))
+        store.saveChecklist(chores.copy(id = "evening"))
+        store.reorderChecklists(store.lists.checklists().let { (a, b, c) -> listOf(b, a, c) })
+        assertEquals(listOf("morning", "chores", "evening"), names())
+        // The screen still holds the rows as they were when it opened.
+        val opened = store.lists.checklists()
+        store.reorderChecklists(opened.reversed())
+        store.reorderChecklists(opened)
+        assertEquals(listOf("morning", "chores", "evening"), names())
+        store.undo(); store.undo()
+        // Dropping a list back where it was isn't a change to undo.
+        store.reorderChecklists(store.lists.checklists())
+        store.undo()
+        assertEquals(listOf("chores", "morning", "evening"), names())
+    }
+
     @Test fun reorderingKeepsTheNewOrderAndSection() = runTest {
         store.saveChecklist(chores)
         store.saveSection(Section("kitchen", "chores", "Kitchen", position = 0, state = unsaved))
@@ -108,6 +127,21 @@ class StoreTest {
         assertTrue(store.lists.items().isEmpty())
         store.undo()
         assertEquals(listOf(21 to Outcome.OPEN), rows("a"))
+    }
+
+    @Test fun movingTheFirstDayMovesTheItem() = runTest {
+        store.saveChecklist(chores)
+        store.saveItem(item("a", "FREQ=DAILY;COUNT=1"))
+        assertEquals(1, rows("a").size)
+        val today = store.lists.item("a")!!.schedule.start!!
+        store.saveItem(store.lists.item("a")!!.let { it.copy(schedule = it.schedule.copy(start = today.plusDays(2))) })
+        assertEquals(emptyList<Any>(), rows("a"))
+        // Another rule keeps a first day that is still to come.
+        store.saveItem(store.lists.item("a")!!.let { it.copy(schedule = it.schedule.copy(rule = "FREQ=DAILY")) })
+        assertEquals(today.plusDays(2), store.lists.item("a")!!.schedule.start)
+        now = now.plusDays(2)
+        store.bringUpToDate()
+        assertEquals(1, rows("a").size)
     }
 
     private suspend fun screen() = listOf(store.lists.checklists().map { it.name }, store.lists.items().map { Triple(it.text, it.sectionId, it.schedule) }, rows("a"), rows("b"))

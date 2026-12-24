@@ -46,7 +46,8 @@ class Store(private val db: ByturnsDatabase, private val clock: () -> ZonedDateT
     }
 
     suspend fun reorderChecklists(checklists: List<Checklist>) = change { now, _ ->
-        lists.saveChecklists(checklists.mapIndexed { i, list -> list.copy(position = i, state = RowState(now.toInstant())) })
+        val saved = lists.checklists().associateBy { it.id }
+        lists.saveChecklists(checklists.mapIndexedNotNull { i, list -> saved[list.id]?.takeIf { it.position != i }?.copy(position = i, state = RowState(now.toInstant())) })
     }
 
     suspend fun saveSection(section: Section) = change { now, _ ->
@@ -117,8 +118,9 @@ class Store(private val db: ByturnsDatabase, private val clock: () -> ZonedDateT
     private fun Schedule.countedFrom(old: Schedule?, today: LocalDate): Schedule = when {
         old != null && old.rule == rule && old.anyDay == anyDay -> copy(start = start ?: old.start ?: today)
         old == null -> copy(start = start ?: today)
-        else -> copy(start = start?.takeIf { it != old.start && it > today } ?: today)
+        else -> copy(start = start?.takeIf { it > today } ?: today)
     }
 
-    private fun Schedule.differsFrom(other: Schedule) = copy(start = null) != other.copy(start = null)
+    /** @param new its first day only counts if it was given one. */
+    private fun Schedule.differsFrom(new: Schedule) = this != new.copy(start = new.start ?: start)
 }

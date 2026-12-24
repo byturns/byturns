@@ -32,7 +32,7 @@ A **+** button sits above the bar on the first three tabs: one item, paste a lis
 - **Today:** done items collapse to one line per list ("2 done"), which opens on a tap. Done items stay in place until the user leaves the screen, so nothing jumps under the thumb.
 - **A checklist:** schedule and progress at the top, then sections. Each item shows its last 7 due times as dots: filled is done, hollow is not done, a dash is skipped or paused. TalkBack reads them as "done 5 of the last 7 times".
 - **Edit item:** name, list, repeats, time, reminder, key item, keep until done, note.
-- **Repeats:** the rule in plain words at the top with its next date ("Every month on the first Monday at 18:00"), quick picks below, the full editor under Custom.
+- **Repeats:** the rule in plain words at the top with its next date ("Every month on the first Monday at 18:00"), then what that kind of repeat needs: weeks, days, dates, how many weeks or months apart, or a date. All kinds are in one list, with no separate Custom page. The 29th to 31st aren't offered, as a rule for them skips shorter months; "Last day of the month" is.
 - **Add from text:** a count, lines that need fixing first, then everything else by list, each with a tick to leave it out.
 
 ## Colour

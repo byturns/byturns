@@ -70,11 +70,11 @@ val sideMargin = 12.dp
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun TabBar(@StringRes title: Int, model: AppViewModel, nav: Navigator) = TopAppBar(
+fun TabBar(@StringRes title: Int, model: AppViewModel, nav: Navigator, vararg more: Pair<Int, () -> Unit>) = TopAppBar(
     title = { Text(stringResource(title)) },
     actions = {
         UndoButtons(model)
-        MoreMenu(R.string.settings to { nav.open(Navigator.SETTINGS) })
+        MoreMenu(*more, R.string.settings to { nav.open(Navigator.SETTINGS) })
     },
     colors = TopAppBarDefaults.topAppBarColors(scrolledContainerColor = MaterialTheme.colorScheme.surface),
 )

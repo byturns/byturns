@@ -1,5 +1,8 @@
 package io.github.byturns.app.ui
 
+import io.github.byturns.app.data.HistoryKeeper
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.collectLatest
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -44,7 +47,7 @@ data class ListGroup(val checklist: Checklist, val rows: List<ItemRow>) {
     val done get() = rows.count { it.isDone }
 }
 
-data class TodayState(val today: LocalDate, val overdue: List<ItemRow>, val groups: List<ListGroup>, val hasLists: Boolean)
+data class TodayState(val today: LocalDate, val overdue: List<ItemRow>, val groups: List<ListGroup>, val hasLists: Boolean, val engine: ScheduleEngine)
 
 data class SectionGroup(val section: Section?, val rows: List<ItemRow>)
 
@@ -76,8 +79,13 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }.flowOn(Dispatchers.Default).shared()
 
-    /** Runs while the app is on screen: fills in what came due, and does it again when the day ends. */
-    suspend fun keepUpToDate() {
+    /** Runs while the app is on screen. Starts again when the user changes when a day or week starts. */
+    suspend fun keepUpToDate() = store.lists.watchSettings()
+        .map { all -> all.filter { it.name == HistoryKeeper.DAY_START || it.name == HistoryKeeper.WEEK_START }.map { it.value } }
+        .distinctUntilChanged().collectLatest { followTheDays() }
+
+    /** Fills in what came due, and does it again when the day ends. */
+    private suspend fun followTheDays() {
         while (true) {
             store.bringUpToDate()
             val now = store.now()
@@ -117,7 +125,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val groups = lists.mapNotNull { list ->
             due.filter { it.item.checklistId == list.id }.sortedBy { byId.getValue(it.item.id).first }.takeIf { it.isNotEmpty() }?.let { ListGroup(list, it) }
         }
-        return TodayState(day.today, overdue, groups, lists.isNotEmpty())
+        return TodayState(day.today, overdue, groups, lists.isNotEmpty(), day.engine)
     }
 
     private fun checklistState(day: Day, list: Checklist, sections: List<Section>, items: List<Item>, recent: List<Occurrence>): ChecklistState {

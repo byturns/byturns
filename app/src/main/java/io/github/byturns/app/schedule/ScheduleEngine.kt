@@ -31,7 +31,7 @@ data class ItemHistory(val open: List<Occurrence> = emptyList(), val latestDueDa
  *
  * Repeat rules are worked out by lib-recur, never here.
  */
-class ScheduleEngine(private val settings: DaySettings = DaySettings()) {
+class ScheduleEngine(val settings: DaySettings = DaySettings()) {
 
     fun dayOf(now: LocalDateTime): LocalDate =
         if (now.toLocalTime() < settings.dayStart) now.toLocalDate().minusDays(1) else now.toLocalDate()
@@ -116,9 +116,12 @@ class ScheduleEngine(private val settings: DaySettings = DaySettings()) {
     /** The first due day after [after], or null if there is none in the next five years. */
     fun nextDue(item: Item, checklist: Checklist, after: LocalDate): LocalDate? {
         val schedule = scheduleOf(item, checklist) ?: return null
-        val from = maxOf(after.plusDays(1), firstDay(item, schedule) ?: return null)
-        return listOf(40L, 400L, 1830L).firstNotNullOfOrNull { dueDates(schedule, from, from.plusDays(it)).firstOrNull() }
+        return firstDue(schedule, maxOf(after.plusDays(1), firstDay(item, schedule) ?: return null))
     }
+
+    /** The first due day on or after [from], or null if there is none in the next five years. */
+    fun firstDue(schedule: Schedule, from: LocalDate): LocalDate? =
+        listOf(40L, 400L, 1830L).firstNotNullOfOrNull { dueDates(schedule, from, from.plusDays(it)).firstOrNull() }
 
     fun weekStart(day: LocalDate): LocalDate = periodStart(Freq.WEEKLY, day)
 

@@ -138,6 +138,15 @@ class ScheduleEngineTest {
     }
 
     /** Opens the app every 10 real minutes through both clock changes, on a phone whose day starts when the clocks move. */
+    @Test fun aDayCanStartAtAnyTime() {
+        val nights = ScheduleEngine(DaySettings(dayStart = LocalTime.of(14, 30)))
+        assertEquals(day("2026-12-23"), nights.dayOf(at("2026-12-24T14:29")))
+        assertEquals(day("2026-12-24"), nights.dayOf(at("2026-12-24T14:30")))
+        assertEquals(at("2026-12-25T14:30"), nights.periodEnd(Schedule("FREQ=DAILY", day("2026-12-01")), day("2026-12-24")))
+        val rows = history(item("FREQ=DAILY", "2026-12-23"), "2026-12-24T09:00", "2026-12-24T15:00", with = nights)
+        assertEquals(listOf("12-23" to NOT_DONE, "12-24" to OPEN), rows.outcomes())
+    }
+
     @Test fun periodsEndOnceWhenTheClocksChange() {
         for ((from, first) in listOf("2026-03-28T12:00:00Z" to "2026-03-28", "2026-10-24T12:00:00Z" to "2026-10-24")) {
             for (dayStart in listOf("03:00", "01:30")) {
