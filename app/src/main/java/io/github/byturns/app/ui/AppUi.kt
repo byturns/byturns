@@ -27,6 +27,7 @@ import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -47,13 +48,19 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
+import java.util.UUID
 
-/** Where the user is. Kept as short text, such as "list/<id>", so it survives the phone closing the app. */
+/**
+ * Where the user is. Kept as short text, such as "list/<id>#<visit>", so it survives the phone closing the app.
+ *
+ * Each visit has its own number. A screen remembers what was typed in it, so without one, a second "New item"
+ * would open with the first item's text and ID, and save over it.
+ */
 @Stable
 class Navigator(start: List<String>) {
     val stack = start.toMutableStateList()
     val current get() = stack.last()
-    fun open(place: String) { if (current != place) stack.add(place) }
+    fun open(place: String) { if (current.substringBefore('#') != place) stack.add("$place#${UUID.randomUUID()}") }
     fun back() { if (stack.size > 1) stack.removeAt(stack.lastIndex) }
     fun tab(place: String) { stack.clear(); stack.add(TODAY); if (place != TODAY) stack.add(place) }
 
@@ -109,8 +116,15 @@ fun AppUi(model: AppViewModel) {
         val undo = rememberUndoBar()
         val saved = rememberSaveableStateHolder()
         BackHandler(nav.stack.size > 1) { nav.back() }
-        AnimatedContent(nav.current, transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "screen") { place ->
-            saved.SaveableStateProvider(place) {
+        // Forget what was typed in a screen once it is closed.
+        val visited = remember { mutableSetOf<String>() }
+        LaunchedEffect(nav.stack.toList()) {
+            (visited - nav.stack.toSet()).filter { '#' in it }.forEach { saved.removeState(it); visited -= it }
+            visited += nav.stack
+        }
+        AnimatedContent(nav.current, transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "screen") { visit ->
+            saved.SaveableStateProvider(visit) {
+                val place = visit.substringBefore('#')
                 val id = place.substringAfter('/', "")
                 when (place.substringBefore('/')) {
                     Navigator.TODAY, Navigator.LISTS -> Tabs(place, model, nav, undo)
