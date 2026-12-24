@@ -30,6 +30,8 @@
     <string name="new_item">New item</string>
     <string name="kind_routine">Routine</string>
     <string name="kind_recurring">Recurring list</string>
+    <!-- "Routine · Every day at 07:00" -->
+    <string name="routine_and_rule">Routine · %1$s</string>
     <string name="kind_procedure">Procedure</string>
     <plurals name="item_count">
         <item quantity="one">%1$d item</item>
@@ -48,6 +50,7 @@
     <string name="last_times">Done %1$d of the last %2$d times</string>
     <string name="long_section">%1$d items here. Short sections of up to 9 are easier to get through.</string>
     <string name="reorder">Reorder items</string>
+    <string name="reorder_lists">Reorder lists</string>
     <string name="drag">Drag to move</string>
     <string name="move_up">Move up</string>
     <string name="move_down">Move down</string>
@@ -78,8 +81,8 @@
     <!-- Editing a checklist -->
     <string name="checklist_name">Name</string>
     <string name="kind">Kind</string>
-    <string name="kind_routine_note">Run in one go, such as a morning routine</string>
-    <string name="kind_recurring_note">Each item has its own repeat, such as chores</string>
+    <string name="kind_routine_note">Things you do together, one after another, such as your morning</string>
+    <string name="kind_recurring_note">Separate jobs, each with its own days, such as chores</string>
     <string name="colour">Colour</string>
 
     <!-- Repeats -->

@@ -69,6 +69,7 @@ class Navigator(start: List<String>) {
         const val TODAY = "today"
         const val LISTS = "lists"
         const val SETTINGS = "settings"
+        const val REORDER_LISTS = "reorderLists"
         val Saver = listSaver<Navigator, String>({ it.stack.toList() }, ::Navigator)
     }
 }
@@ -141,6 +142,7 @@ fun AppUi(model: AppViewModel) {
                     "editList" -> EditChecklistScreen(id, model, nav, undo)
                     "editItem" -> EditItemScreen(id, null, model, nav, undo)
                     "newItem" -> EditItemScreen(null, id.ifEmpty { null }, model, nav, undo)
+                    Navigator.REORDER_LISTS -> ReorderListsScreen(model, nav)
                     Navigator.SETTINGS -> SettingsScreen(look, model, nav)
                 }
             }
@@ -161,7 +163,11 @@ private fun Tabs(place: String, model: AppViewModel, nav: Navigator, undo: UndoB
     val lists by model.checklists.collectAsStateWithLifecycle()
     var adding by remember { mutableStateOf(false) }
     Scaffold(
-        topBar = { TabBar(if (place == Navigator.TODAY) R.string.today else R.string.lists, model, nav) },
+        topBar = { 
+            if (place == Navigator.TODAY) TabBar(R.string.today, model, nav)
+            else if (lists.orEmpty().size < 2) TabBar(R.string.lists, model, nav)
+            else TabBar(R.string.lists, model, nav, R.string.reorder_lists to { nav.open(Navigator.REORDER_LISTS) })
+        },
         bottomBar = {
             NavigationBar {
                 for (tab in tabs) NavigationBarItem(

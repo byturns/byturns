@@ -46,7 +46,8 @@ class Store(private val db: ByturnsDatabase, private val clock: () -> ZonedDateT
     }
 
     suspend fun reorderChecklists(checklists: List<Checklist>) = change { now, _ ->
-        lists.saveChecklists(checklists.mapIndexed { i, list -> list.copy(position = i, state = RowState(now.toInstant())) })
+        val saved = lists.checklists().associateBy { it.id }
+        lists.saveChecklists(checklists.mapIndexedNotNull { i, list -> saved[list.id]?.takeIf { it.position != i }?.copy(position = i, state = RowState(now.toInstant())) })
     }
 
     suspend fun saveSection(section: Section) = change { now, _ ->

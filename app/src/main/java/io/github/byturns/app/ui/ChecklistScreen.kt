@@ -139,7 +139,7 @@ private fun Progress(state: ChecklistState) {
     Column(Modifier.fillMaxWidth().padding(horizontal = sideMargin + 6.dp, vertical = 8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
-                if (state.checklist.isRoutine) state.checklist.schedule.inWords(false) else stringResource(R.string.kind_recurring),
+                state.checklist.kindInWords(),
                 Modifier.weight(1f), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             AnimatedVisibility(state.total > 0 && state.done == state.total, enter = fadeIn(tween(300, 300)), exit = fadeOut(tween(0))) {
