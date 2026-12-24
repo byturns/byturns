@@ -104,7 +104,8 @@ A light tap on ticking (`CONFIRM`; `KEYBOARD_TAP` before Android 11), and none o
 
 ## Undo and empty screens
 
-- Ticking, deleting and skipping show an undo bar for 5 seconds.
+- **Undo** and **Redo** buttons are always at the top of Today, Lists and each checklist, grey when there is nothing to undo. They cover every change to lists, items and ticks until the app is closed.
+- Ticking shows no message. Only a deletion does, for 5 seconds, as what was deleted is no longer there to see.
 - **Nothing due today:** "Nothing due today." with a button to This week.
 - **No lists yet:** "Make your first checklist." with buttons for New checklist and Paste a list.
 - **An empty checklist:** "Add the first item." with an Add button.

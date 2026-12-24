@@ -6,6 +6,8 @@ import androidx.room.Query
 import androidx.room.Upsert
 import java.time.Instant
 import java.time.LocalDate
+import java.time.LocalDateTime
+import kotlinx.coroutines.flow.Flow
 
 /*
  * There is no @Delete here on purpose: deleting sets the deletion marker. Anything saved must carry a new changedAt.
@@ -26,6 +28,35 @@ interface ChecklistDao {
 
     @Query("SELECT * FROM sections WHERE deleted_at IS NULL AND checklist_id = :checklistId ORDER BY position")
     suspend fun sections(checklistId: String): List<Section>
+
+    @Query("SELECT * FROM checklists WHERE deleted_at IS NULL ORDER BY position")
+    fun watchChecklists(): Flow<List<Checklist>>
+
+    @Query("SELECT * FROM sections WHERE deleted_at IS NULL AND checklist_id = :checklistId ORDER BY position")
+    fun watchSections(checklistId: String): Flow<List<Section>>
+
+    /** In the order a checklist shows them: those outside any section first, then section by section. */
+    @Query(
+        "SELECT items.* FROM items LEFT JOIN sections ON sections.id = items.section_id AND sections.deleted_at IS NULL " +
+            "WHERE items.deleted_at IS NULL ORDER BY COALESCE(sections.position, -1), items.position",
+    )
+    fun watchItems(): Flow<List<Item>>
+
+    @Query("SELECT * FROM settings WHERE deleted_at IS NULL")
+    fun watchSettings(): Flow<List<Setting>>
+
+    @Query("SELECT * FROM checklists WHERE id = :id")
+    suspend fun checklist(id: String): Checklist?
+
+    @Upsert suspend fun saveItems(items: List<Item>)
+    @Upsert suspend fun saveSections(sections: List<Section>)
+    @Upsert suspend fun saveChecklists(checklists: List<Checklist>)
+
+    @Query("SELECT * FROM checklists") suspend fun everyChecklist(): List<Checklist>
+    @Query("SELECT * FROM sections") suspend fun everySection(): List<Section>
+    @Query("SELECT * FROM items") suspend fun everyItem(): List<Item>
+    @Query("SELECT * FROM rotations") suspend fun everyRotation(): List<Rotation>
+    @Upsert suspend fun saveRotations(rotations: List<Rotation>)
 
     /** Leaves out the items of a deleted checklist too. */
     @Query(
@@ -61,6 +92,9 @@ interface ChecklistDao {
     @Query("UPDATE items SET deleted_at = :now, changed_at = :now WHERE id = :id AND deleted_at IS NULL")
     suspend fun deleteItem(id: String, now: Instant)
 
+    @Query("UPDATE checklists SET deleted_at = NULL, changed_at = :now WHERE id = :id")
+    suspend fun restoreChecklist(id: String, now: Instant)
+
     /** For undo. */
     @Query("UPDATE items SET deleted_at = NULL, changed_at = :now WHERE id = :id")
     suspend fun restoreItem(id: String, now: Instant)
@@ -79,12 +113,38 @@ interface OccurrenceDao {
     @Query("SELECT * FROM occurrences WHERE deleted_at IS NULL AND id = :id")
     suspend fun byId(id: String): Occurrence?
 
+    /** Deleted ones too. */
+    @Query("SELECT * FROM occurrences WHERE id IN (:ids)")
+    suspend fun byIds(ids: List<String>): List<Occurrence>
+
     /** The rows that can still change by themselves. */
     @Query("SELECT * FROM occurrences WHERE deleted_at IS NULL AND outcome IN ('OPEN', 'PAUSED') ORDER BY due_date")
     suspend fun unsettled(): List<Occurrence>
 
-    /** Counts deleted rows too, so a deleted one is not filled in again. */
-    @Query("SELECT item_id, MAX(due_date) AS due_date FROM occurrences GROUP BY item_id")
+    /** Everything Today can show: what is open, what was due today, and what was done today. */
+    @Query("SELECT * FROM occurrences WHERE deleted_at IS NULL AND (outcome = 'OPEN' OR due_date = :today OR done_at >= :dayStart) ORDER BY due_date")
+    fun watchToday(today: LocalDate, dayStart: LocalDateTime): Flow<List<Occurrence>>
+
+    /** The latest 8 of each item in a checklist: the one now due, and the 7 before it. */
+    @Query(
+        "SELECT o.* FROM items i JOIN occurrences o ON o.item_id = i.id " +
+            "WHERE i.checklist_id = :checklistId AND i.deleted_at IS NULL AND o.deleted_at IS NULL " +
+            "AND o.due_date >= COALESCE((SELECT p.due_date FROM occurrences p WHERE p.item_id = i.id AND p.deleted_at IS NULL " +
+            "ORDER BY p.due_date DESC LIMIT 1 OFFSET 7), '') ORDER BY o.due_date",
+    )
+    fun watchRecent(checklistId: String): Flow<List<Occurrence>>
+
+    /**
+     * Takes back what is open now, so a changed rule or time can fill it in again. An unfinished "keep until done"
+     * occurrence from an earlier day stays, as it still has to be done.
+     */
+    @Query(
+        "UPDATE occurrences SET deleted_at = :now, changed_at = :now WHERE item_id = :itemId AND deleted_at IS NULL " +
+            "AND outcome IN ('OPEN', 'PAUSED') AND period_end > :localNow AND (NOT :keepUntilDone OR due_date >= :today)",
+    )
+    suspend fun takeBackOpen(itemId: String, keepUntilDone: Boolean, today: LocalDate, localNow: LocalDateTime, now: Instant)
+
+    @Query("SELECT item_id, MAX(due_date) AS due_date FROM occurrences WHERE deleted_at IS NULL GROUP BY item_id")
     suspend fun latestDueDates(): List<LatestDueDate>
 }
 

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="launcher">#1a696d</color>
+    <color name="surface">#f6fafa</color>
+    <!-- Only what shows before the first screen is drawn. Everything else is in ui/Theme.kt. -->
+    <style name="Theme.Byturns" parent="@android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/surface</item>
+    </style>
+</resources>

@@ -17,14 +17,35 @@ android {
         targetSdk = 37
         versionCode = 1
         versionName = "0.1.0"
+        manifestPlaceholders["label"] = "@string/app_name"
+        buildConfigField("boolean", "TRIAL", "false")
     }
 
+    buildTypes {
+        release {
+            optimization {
+                enable = true
+            }
+        }
+        // As fast as a release, for trying out on a phone. It has its own ID and its own data, so it sits beside
+        // the real app, and it needs no signing key.
+        create("trial") {
+            initWith(getByName("release"))
+            applicationIdSuffix = ".trial"
+            versionNameSuffix = "-trial"
+            signingConfig = signingConfigs.getByName("debug")
+            matchingFallbacks += "release"
+            manifestPlaceholders["label"] = "Byturns trial"
+            buildConfigField("boolean", "TRIAL", "true")
+        }
+    }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_11
         targetCompatibility = JavaVersion.VERSION_11
     }
     buildFeatures {
         compose = true
+        buildConfig = true
     }
     testOptions {
         unitTests.isIncludeAndroidResources = true
@@ -44,7 +65,9 @@ dependencies {
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.compose.material3)
     implementation(libs.androidx.compose.ui)
+    implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(libs.androidx.room.runtime)
+    implementation(libs.reorderable)
     implementation(libs.lib.recur)
     ksp(libs.androidx.room.compiler)
 

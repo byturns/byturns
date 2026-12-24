@@ -4,24 +4,27 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
+import androidx.activity.viewModels
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
+import io.github.byturns.app.data.TrialData
+import io.github.byturns.app.ui.AppUi
+import io.github.byturns.app.ui.AppViewModel
+import kotlinx.coroutines.launch
 
-/** A placeholder screen until the checklist screens are built. */
 class MainActivity : ComponentActivity() {
+    private val model: AppViewModel by viewModels()
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        setContent {
-            MaterialTheme {
-                Scaffold { padding ->
-                    Text(stringResource(R.string.today_empty), Modifier.padding(padding))
-                }
-            }
+        if (BuildConfig.TRIAL && savedInstanceState == null && intent.getBooleanExtra("sample", false)) {
+            lifecycleScope.launch { TrialData.addTo((application as ByturnsApp).store) }
         }
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) { model.keepUpToDate() }
+        }
+        setContent { AppUi(model) }
     }
 }

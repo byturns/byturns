@@ -100,7 +100,9 @@ class ScheduleEngine(private val settings: DaySettings = DaySettings()) {
 
         val inRoutine = checklist.kind == ChecklistKind.ROUTINE
         val schedule = scheduleOf(item, checklist) ?: return changed
-        val from = history.latestDueDate?.plusDays(1) ?: firstDay(item, schedule) ?: return changed
+        val first = firstDay(item, schedule) ?: return changed
+        // The first day moves on when a rule changes, so the days before the change aren't filled in by the new rule.
+        val from = maxOf(first, history.latestDueDate?.plusDays(1) ?: first)
         val added = dueDates(schedule, from, dayOf(now)).map { due ->
             val row = Occurrence(
                 id = Occurrence.idFor(item.id, due), itemId = item.id, dueDate = due, dueTime = schedule.time,
@@ -110,6 +112,17 @@ class ScheduleEngine(private val settings: DaySettings = DaySettings()) {
         }
         return changed + added
     }
+
+    /** The first due day after [after], or null if there is none in the next five years. */
+    fun nextDue(item: Item, checklist: Checklist, after: LocalDate): LocalDate? {
+        val schedule = scheduleOf(item, checklist) ?: return null
+        val from = maxOf(after.plusDays(1), firstDay(item, schedule) ?: return null)
+        return listOf(40L, 400L, 1830L).firstNotNullOfOrNull { dueDates(schedule, from, from.plusDays(it)).firstOrNull() }
+    }
+
+    fun weekStart(day: LocalDate): LocalDate = periodStart(Freq.WEEKLY, day)
+
+    fun dayStart(day: LocalDate): LocalDateTime = day.atTime(settings.dayStart)
 
     /** Only a "keep until done" item can be overdue. */
     fun isOverdue(item: Item, occurrence: Occurrence, now: LocalDateTime): Boolean = when {

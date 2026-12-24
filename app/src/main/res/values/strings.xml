@@ -1,5 +1,131 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name" translatable="false">Byturns</string>
+
+    <!-- Bottom bar and general -->
+    <string name="today">Today</string>
+    <string name="lists">Lists</string>
+    <string name="add">Add</string>
+    <string name="back">Back</string>
+    <string name="more">More options</string>
+    <string name="save">Save</string>
+    <string name="cancel">Cancel</string>
+    <string name="undo">Undo</string>
+    <string name="redo">Redo</string>
+    <string name="delete">Delete</string>
+    <string name="settings">Settings</string>
+    <string name="done">Done</string>
+
+    <!-- Today -->
     <string name="today_empty">Nothing due today.</string>
+    <string name="see_lists">See your lists</string>
+    <string name="overdue_since">Overdue since %1$s</string>
+    <string name="due_since">Due %1$s</string>
+    <string name="progress">%1$d of %2$d</string>
+    <string name="time_and_progress">%1$s · %2$s</string>
+
+    <!-- Lists -->
+    <string name="lists_empty">Make your first checklist.</string>
+    <string name="new_checklist">New checklist</string>
+    <string name="new_item">New item</string>
+    <string name="kind_routine">Routine</string>
+    <string name="kind_recurring">Recurring list</string>
+    <string name="kind_procedure">Procedure</string>
+    <plurals name="item_count">
+        <item quantity="one">%1$d item</item>
+        <item quantity="other">%1$d items</item>
+    </plurals>
+
+    <!-- A checklist -->
+    <string name="checklist_empty">Add the first item.</string>
+    <string name="all_done">All done</string>
+    <string name="next_due">Next: %1$s</string>
+    <string name="rule_and_next_due">%1$s. Next: %2$s</string>
+    <string name="not_scheduled">Not scheduled</string>
+    <string name="key_item">key</string>
+    <string name="show_note">Show note</string>
+    <string name="hide_note">Hide note</string>
+    <string name="last_times">Done %1$d of the last %2$d times</string>
+    <string name="long_section">%1$d items here. Short sections of up to 9 are easier to get through.</string>
+    <string name="reorder">Reorder items</string>
+    <string name="drag">Drag to move</string>
+    <string name="move_up">Move up</string>
+    <string name="move_down">Move down</string>
+    <string name="edit_checklist">Edit checklist</string>
+    <string name="add_section">Add section</string>
+    <string name="edit_section">Edit section</string>
+    <string name="section_name">Section name</string>
+    <string name="delete_section_note">Deleting a section keeps its items.</string>
+    <string name="deleted">Deleted: %1$s</string>
+
+    <!-- Editing an item -->
+    <string name="edit_item">Edit item</string>
+    <string name="item_text">What to do</string>
+    <string name="list">List</string>
+    <string name="section">Section</string>
+    <string name="no_section">No section</string>
+    <string name="repeats">Repeats</string>
+    <string name="time">Time</string>
+    <string name="no_time">No time</string>
+    <string name="clear_time">Remove the time</string>
+    <string name="key_item_title">Key item</string>
+    <string name="key_item_note">Stands out from the rest</string>
+    <string name="keep_title">Keep until done</string>
+    <string name="keep_note">Stays as overdue until you tick it</string>
+    <string name="note">Note</string>
+    <string name="note_hint">How-to details, hidden until you tap</string>
+
+    <!-- Editing a checklist -->
+    <string name="checklist_name">Name</string>
+    <string name="kind">Kind</string>
+    <string name="kind_routine_note">Run in one go, such as a morning routine</string>
+    <string name="kind_recurring_note">Each item has its own repeat, such as chores</string>
+    <string name="colour">Colour</string>
+
+    <!-- Repeats -->
+    <string name="repeat_routine">With the routine</string>
+    <string name="repeat_none">Once, today</string>
+    <string name="repeat_daily">Every day</string>
+    <string name="repeat_weekdays">Every weekday</string>
+    <string name="repeat_weekly">On chosen days</string>
+    <string name="repeat_any_day">Once a week, any day</string>
+    <string name="repeat_monthly_choice">Every month</string>
+    <string name="repeat_monthly">Every month on the %1$s %2$s</string>
+    <string name="repeat_on">Every %1$s</string>
+    <string name="repeat_other">Its own rule</string>
+    <string name="with_time">%1$s at %2$s</string>
+    <string-array name="ordinals">
+        <item>first</item>
+        <item>second</item>
+        <item>third</item>
+        <item>fourth</item>
+        <item>last</item>
+    </string-array>
+    <string-array name="ordinals_short">
+        <item>1st</item>
+        <item>2nd</item>
+        <item>3rd</item>
+        <item>4th</item>
+        <item>Last</item>
+    </string-array>
+
+    <!-- Settings -->
+    <string name="dark_mode">Dark mode</string>
+    <string name="theme_system">Same as the phone</string>
+    <string name="theme_light">Always light</string>
+    <string name="theme_dark">Always dark</string>
+    <string name="wallpaper_colours">Wallpaper colours</string>
+    <string name="wallpaper_colours_note">Use colours from your wallpaper, not teal</string>
+
+    <!-- List colours, as read out -->
+    <string name="colour_red">Red</string>
+    <string name="colour_peach">Peach</string>
+    <string name="colour_yellow">Yellow</string>
+    <string name="colour_green">Green</string>
+    <string name="colour_teal">Teal</string>
+    <string name="colour_sky">Sky</string>
+    <string name="colour_blue">Blue</string>
+    <string name="colour_lavender">Lavender</string>
+    <string name="colour_mauve">Mauve</string>
+    <string name="colour_pink">Pink</string>
 </resources>
