@@ -45,6 +45,7 @@ dependencies {
     implementation(libs.androidx.compose.material3)
     implementation(libs.androidx.compose.ui)
     implementation(libs.androidx.room.runtime)
+    implementation(libs.lib.recur)
     ksp(libs.androidx.room.compiler)
 
     testImplementation(libs.junit)
