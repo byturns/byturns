@@ -246,8 +246,10 @@ fun SettingsScreen(look: Look, model: AppViewModel, nav: Navigator) = Scaffold(t
         }
         val days = model.today.collectAsStateWithLifecycle().value?.engine?.settings ?: return@Column
         FieldLabel(R.string.days_and_weeks)
-        val times = (0..6).map { LocalTime.of(it, 0) }
-        Choice(R.string.day_start, clock(days.dayStart), times.map { it to clock(it) }, stringResource(R.string.day_start_note, clock(days.dayStart))) { save(HistoryKeeper.DAY_START, it.toString()) }
+        // Any time at all: someone on night shifts may start their day in the afternoon.
+        var choosingStart by remember { mutableStateOf(false) }
+        ValueRow(R.string.day_start, stringResource(R.string.day_start_note, clock(days.dayStart))) { choosingStart = true }
+        if (choosingStart) ClockDialog(R.string.day_start, days.dayStart, { choosingStart = false }) { save(HistoryKeeper.DAY_START, it.toString()) }
         Choice(R.string.week_start, days.weekStart.label(TextStyle.FULL), DayOfWeek.entries.map { it to it.label(TextStyle.FULL) }) { save(HistoryKeeper.WEEK_START, it.name) }
     }
 }
@@ -440,22 +442,26 @@ private fun <T> PickRow(choices: List<Pair<T, String>>, chosen: Set<T>, onPick: 
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun TimeField(form: ScheduleForm) {
     var open by remember { mutableStateOf(false) }
     ValueRow(R.string.time, form.time?.let { clock(it) } ?: stringResource(R.string.no_time)) { open = true }
-    if (!open) return
-    val picker = rememberTimePickerState(form.time?.hour ?: 9, form.time?.minute ?: 0)
+    if (open) ClockDialog(R.string.time, form.time ?: LocalTime.of(9, 0), { open = false }, onClear = { form.time = null }.takeIf { form.time != null }) { form.time = it }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ClockDialog(@StringRes title: Int, time: LocalTime, onClose: () -> Unit, onClear: (() -> Unit)? = null, onSave: (LocalTime) -> Unit) {
+    val picker = rememberTimePickerState(time.hour, time.minute)
     AlertDialog(
-        { open = false },
-        title = { Text(stringResource(R.string.time)) },
+        onClose,
+        title = { Text(stringResource(title)) },
         text = { TimePicker(picker) },
-        confirmButton = { TextButton({ form.time = LocalTime.of(picker.hour, picker.minute); open = false }) { Text(stringResource(R.string.save)) } },
+        confirmButton = { TextButton({ onSave(LocalTime.of(picker.hour, picker.minute)); onClose() }) { Text(stringResource(R.string.save)) } },
         dismissButton = {
             Row {
-                if (form.time != null) TextButton({ form.time = null; open = false }) { Text(stringResource(R.string.clear_time)) }
-                TextButton({ open = false }) { Text(stringResource(R.string.cancel)) }
+                if (onClear != null) TextButton({ onClear(); onClose() }) { Text(stringResource(R.string.clear_time)) }
+                TextButton(onClose) { Text(stringResource(R.string.cancel)) }
             }
         },
     )
