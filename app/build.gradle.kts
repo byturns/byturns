@@ -54,3 +54,6 @@ dependencies {
     testImplementation(libs.androidx.test.runner)
     testImplementation(libs.kotlinx.coroutines.test)
 }
+
+// Write the new schema before the tests read it, or they would check against the last build's.
+tasks.matching { it.name == "mergeDebugAssets" }.configureEach { dependsOn("copyRoomSchemas") }
