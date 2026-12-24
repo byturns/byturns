@@ -1,0 +1,166 @@
+package io.github.byturns.app.ui
+
+import android.content.Context
+import android.view.accessibility.AccessibilityManager
+import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.LocalActivity
+import androidx.activity.enableEdgeToEdge
+import androidx.annotation.StringRes
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.toMutableStateList
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.byturns.app.R
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
+
+/** Where the user is. Kept as short text, such as "list/<id>", so it survives the phone closing the app. */
+@Stable
+class Navigator(start: List<String>) {
+    val stack = start.toMutableStateList()
+    val current get() = stack.last()
+    fun open(place: String) { if (current != place) stack.add(place) }
+    fun back() { if (stack.size > 1) stack.removeAt(stack.lastIndex) }
+    fun tab(place: String) { stack.clear(); stack.add(TODAY); if (place != TODAY) stack.add(place) }
+
+    companion object {
+        const val TODAY = "today"
+        const val LISTS = "lists"
+        const val SETTINGS = "settings"
+        val Saver = listSaver<Navigator, String>({ it.stack.toList() }, ::Navigator)
+    }
+}
+
+/** The undo bar: 5 seconds, or longer if the phone's accessibility settings ask for more time. */
+class UndoBar(val host: SnackbarHostState, private val scope: CoroutineScope, private val undo: String, private val millis: Long) {
+    private var showing: Job? = null
+
+    fun show(message: String, onUndo: () -> Unit) {
+        showing?.cancel()
+        showing = scope.launch {
+            val result = withTimeoutOrNull(millis) { host.showSnackbar(message, undo, duration = SnackbarDuration.Indefinite) }
+            if (result == SnackbarResult.ActionPerformed) onUndo()
+        }
+    }
+}
+
+@Composable
+private fun rememberUndoBar(): UndoBar {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val undo = stringResource(R.string.undo)
+    return remember(undo) {
+        val accessibility = context.getSystemService(Context.ACCESSIBILITY_SERVICE) as AccessibilityManager
+        val millis = if (android.os.Build.VERSION.SDK_INT >= 29) {
+            accessibility.getRecommendedTimeoutMillis(5_000, AccessibilityManager.FLAG_CONTENT_CONTROLS or AccessibilityManager.FLAG_CONTENT_TEXT)
+        } else 5_000
+        UndoBar(SnackbarHostState(), scope, undo, millis.toLong())
+    }
+}
+
+@Composable
+fun AppUi(model: AppViewModel) {
+    val look = model.look.collectAsStateWithLifecycle().value ?: return
+    val dark = isDark(look)
+    val activity = LocalActivity.current as ComponentActivity
+    // The status bar's icons have to follow the app's dark mode, not the phone's.
+    DisposableEffect(dark) {
+        val clear = android.graphics.Color.TRANSPARENT
+        val style = SystemBarStyle.auto(clear, clear) { dark }
+        activity.enableEdgeToEdge(style, style)
+        onDispose { }
+    }
+    ByturnsTheme(look) {
+        val nav = rememberSaveable(saver = Navigator.Saver) { Navigator(listOf(Navigator.TODAY)) }
+        val undo = rememberUndoBar()
+        val saved = rememberSaveableStateHolder()
+        BackHandler(nav.stack.size > 1) { nav.back() }
+        AnimatedContent(nav.current, transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "screen") { place ->
+            saved.SaveableStateProvider(place) {
+                val id = place.substringAfter('/', "")
+                when (place.substringBefore('/')) {
+                    Navigator.TODAY, Navigator.LISTS -> Tabs(place, model, nav, undo)
+                    "list" -> ChecklistScreen(id, model, nav, undo)
+                    "editList" -> EditChecklistScreen(id, model, nav, undo)
+                    "editItem" -> EditItemScreen(id, null, model, nav, undo)
+                    "newItem" -> EditItemScreen(null, id.ifEmpty { null }, model, nav, undo)
+                    Navigator.SETTINGS -> SettingsScreen(look, model, nav)
+                }
+            }
+        }
+    }
+}
+
+private class Tab(val place: String, @param:StringRes val label: Int, val icon: Int)
+
+private val tabs = listOf(
+    Tab(Navigator.TODAY, R.string.today, R.drawable.ic_check_circle),
+    Tab(Navigator.LISTS, R.string.lists, R.drawable.ic_list_alt),
+)
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun Tabs(place: String, model: AppViewModel, nav: Navigator, undo: UndoBar) {
+    val lists by model.checklists.collectAsStateWithLifecycle()
+    var adding by remember { mutableStateOf(false) }
+    Scaffold(
+        topBar = { TabBar(if (place == Navigator.TODAY) R.string.today else R.string.lists, model, nav) },
+        bottomBar = {
+            NavigationBar {
+                for (tab in tabs) NavigationBarItem(
+                    selected = tab.place == place,
+                    onClick = { nav.tab(tab.place) },
+                    icon = { Icon(painterResource(tab.icon), null) },
+                    label = { Text(stringResource(tab.label)) },
+                )
+            }
+        },
+        floatingActionButton = {
+            FloatingActionButton({ if (lists.isNullOrEmpty()) nav.open("editList") else adding = true }) {
+                Icon(painterResource(R.drawable.ic_add), stringResource(R.string.add))
+            }
+        },
+        snackbarHost = { SnackbarHost(undo.host) },
+    ) { padding ->
+        if (place == Navigator.TODAY) TodayScreen(model, nav, undo, Modifier.padding(padding))
+        else ListsScreen(model, nav, Modifier.padding(padding))
+    }
+    if (adding) ModalBottomSheet({ adding = false }) {
+        SheetRow(R.string.new_item) { adding = false; nav.open("newItem") }
+        SheetRow(R.string.new_checklist) { adding = false; nav.open("editList") }
+    }
+}

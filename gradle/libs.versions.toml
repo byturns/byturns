@@ -3,6 +3,8 @@ agp = "9.5.3"
 kotlin = "2.2.10"
 ksp = "2.3.16"
 composeBom = "2026.02.01"
+lifecycle = "2.10.0"
+reorderable = "3.1.0"
 activityCompose = "1.13.1"
 room = "2.8.5"
 libRecur = "0.17.1"
@@ -16,6 +18,7 @@ androidx-activity-compose = { module = "androidx.activity:activity-compose", ver
 androidx-compose-bom = { module = "androidx.compose:compose-bom", version.ref = "composeBom" }
 androidx-compose-ui = { module = "androidx.compose.ui:ui" }
 androidx-compose-material3 = { module = "androidx.compose.material3:material3" }
+androidx-lifecycle-runtime-compose = { module = "androidx.lifecycle:lifecycle-runtime-compose", version.ref = "lifecycle" }
 androidx-room-runtime = { module = "androidx.room:room-runtime", version.ref = "room" }
 androidx-room-compiler = { module = "androidx.room:room-compiler", version.ref = "room" }
 androidx-room-testing = { module = "androidx.room:room-testing", version.ref = "room" }
@@ -24,6 +27,7 @@ androidx-test-runner = { module = "androidx.test:runner", version.ref = "testCor
 kotlinx-coroutines-test = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-test", version.ref = "coroutines" }
 lib-recur = { module = "org.dmfs:lib-recur", version.ref = "libRecur" }
 junit = { module = "junit:junit", version.ref = "junit" }
+reorderable = { module = "sh.calvin.reorderable:reorderable", version.ref = "reorderable" }
 robolectric = { module = "org.robolectric:robolectric", version.ref = "robolectric" }
 
 [plugins]

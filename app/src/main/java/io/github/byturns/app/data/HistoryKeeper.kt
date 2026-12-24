@@ -49,7 +49,7 @@ class HistoryKeeper(private val db: ByturnsDatabase) {
         }
     }
 
-    private suspend fun engine(): ScheduleEngine {
+    suspend fun engine(): ScheduleEngine {
         val standard = DaySettings()
         return ScheduleEngine(
             DaySettings(
