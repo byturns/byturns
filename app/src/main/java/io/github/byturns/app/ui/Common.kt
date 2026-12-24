@@ -62,6 +62,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.byturns.app.R
 import io.github.byturns.app.data.Outcome
 
@@ -71,7 +72,10 @@ val sideMargin = 12.dp
 @Composable
 fun TabBar(@StringRes title: Int, model: AppViewModel, nav: Navigator) = TopAppBar(
     title = { Text(stringResource(title)) },
-    actions = { MoreMenu(R.string.settings to { nav.open(Navigator.SETTINGS) }) },
+    actions = {
+        UndoButtons(model)
+        MoreMenu(R.string.settings to { nav.open(Navigator.SETTINGS) })
+    },
     colors = TopAppBarDefaults.topAppBarColors(scrolledContainerColor = MaterialTheme.colorScheme.surface),
 )
 
@@ -224,18 +228,16 @@ private fun TickBox(done: Boolean, enabled: Boolean, label: String, onTick: () -
     }
 }
 
-/** Ticks or unticks a row, and offers to undo it. */
+/** Ticks or unticks a row. */
+fun AppViewModel.tick(row: ItemRow) {
+    val occurrence = row.occurrence ?: return
+    launch { store.mark(occurrence.id, if (row.isDone) Outcome.OPEN else Outcome.DONE) }
+}
+
+/** Undo and redo, as in a word processor: always in the same place, grey when there is nothing to do. */
 @Composable
-fun rememberTicker(model: AppViewModel, undo: UndoBar): (ItemRow) -> Unit {
-    val ticked = stringResource(R.string.ticked)
-    val unticked = stringResource(R.string.unticked)
-    return { row ->
-        row.occurrence?.let { occurrence ->
-            val to = if (row.isDone) Outcome.OPEN else Outcome.DONE
-            model.launch { model.store.mark(occurrence.id, to) }
-            undo.show((if (to == Outcome.DONE) ticked else unticked).format(row.item.text)) {
-                model.launch { model.store.mark(occurrence.id, occurrence.outcome) }
-            }
-        }
-    }
+fun UndoButtons(model: AppViewModel) {
+    val state by model.store.undoState.collectAsStateWithLifecycle()
+    IconButton({ model.launch { model.store.undo() } }, enabled = state.canUndo) { Icon(painterResource(R.drawable.ic_undo), stringResource(R.string.undo)) }
+    IconButton({ model.launch { model.store.redo() } }, enabled = state.canRedo) { Icon(painterResource(R.drawable.ic_redo), stringResource(R.string.redo)) }
 }

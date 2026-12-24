@@ -106,8 +106,46 @@ class StoreTest {
         store.saveItem(item("a", "FREQ=DAILY"))
         store.deleteChecklist("chores")
         assertTrue(store.lists.items().isEmpty())
-        store.restoreChecklist("chores")
+        store.undo()
         assertEquals(listOf(21 to Outcome.OPEN), rows("a"))
+    }
+
+    private suspend fun screen() = listOf(store.lists.checklists().map { it.name }, store.lists.items().map { Triple(it.text, it.sectionId, it.schedule) }, rows("a"), rows("b"))
+
+    @Test fun everyChangeCanBeUndoneAndRedone() = runTest {
+        val seen = mutableListOf(screen())
+        suspend fun step(change: suspend () -> Unit) { now = now.plusMinutes(1); change(); seen += screen() }
+        step { store.saveChecklist(chores) }
+        step { store.saveItem(item("a", "FREQ=DAILY")) }
+        step { store.saveItem(item("b", "FREQ=WEEKLY;BYDAY=MO")) }
+        step { store.mark(store.history.forItem("a").single().id, Outcome.DONE) }
+        step { store.mark(store.history.forItem("a").single().id, Outcome.OPEN) }
+        step { store.saveItem(store.lists.item("b")!!.let { it.copy(text = "B", schedule = it.schedule.copy(rule = "FREQ=WEEKLY;BYDAY=FR")) }) }
+        step { store.reorderItems(store.lists.items().reversed()) }
+        step { store.deleteItem("a") }
+        step { store.deleteChecklist("chores") }
+        for (expected in seen.dropLast(1).reversed()) { store.undo(); assertEquals(expected, screen()) }
+        assertEquals(false, store.undoState.value.canUndo)
+        for (expected in seen.drop(1)) { store.redo(); assertEquals(expected, screen()) }
+        assertEquals(false, store.undoState.value.canRedo)
+    }
+
+    @Test fun aNewChangeClearsRedo() = runTest {
+        store.saveChecklist(chores)
+        store.undo()
+        assertTrue(store.undoState.value.canRedo)
+        store.saveChecklist(chores.copy(id = "other"))
+        assertEquals(false, store.undoState.value.canRedo)
+    }
+
+    @Test fun undoingYesterdaysTickMakesItNotDone() = runTest {
+        store.saveChecklist(chores)
+        store.saveItem(item("a", "FREQ=DAILY"))
+        store.mark(store.history.forItem("a").single().id, Outcome.DONE)
+        now = now.plusDays(1)
+        store.bringUpToDate()
+        store.undo()
+        assertEquals(listOf(21 to Outcome.NOT_DONE, 22 to Outcome.OPEN), rows("a"))
     }
 
     @Test fun recentHoldsTheLatestEightOfEachItem() = runTest {

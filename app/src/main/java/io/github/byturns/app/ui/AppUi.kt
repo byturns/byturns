@@ -46,6 +46,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.byturns.app.R
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import java.util.UUID
@@ -72,15 +73,23 @@ class Navigator(start: List<String>) {
     }
 }
 
-/** The undo bar: 5 seconds, or longer if the phone's accessibility settings ask for more time. */
+/**
+ * Shown only after a deletion, as what was deleted is no longer there to see. It goes after 5 seconds (longer if the
+ * phone's accessibility settings ask for it), or at the next change, so its button can only undo that deletion.
+ */
 class UndoBar(val host: SnackbarHostState, private val scope: CoroutineScope, private val undo: String, private val millis: Long) {
     private var showing: Job? = null
 
-    fun show(message: String, onUndo: () -> Unit) {
+    fun show(message: String, model: AppViewModel) {
+        val version = model.store.undoState.value.version
         showing?.cancel()
+        scope.launch {
+            model.store.undoState.first { it.version != version }
+            showing?.cancel()
+        }
         showing = scope.launch {
             val result = withTimeoutOrNull(millis) { host.showSnackbar(message, undo, duration = SnackbarDuration.Indefinite) }
-            if (result == SnackbarResult.ActionPerformed) onUndo()
+            if (result == SnackbarResult.ActionPerformed) model.launch { model.store.undo() }
         }
     }
 }
@@ -170,7 +179,7 @@ private fun Tabs(place: String, model: AppViewModel, nav: Navigator, undo: UndoB
         },
         snackbarHost = { SnackbarHost(undo.host) },
     ) { padding ->
-        if (place == Navigator.TODAY) TodayScreen(model, nav, undo, Modifier.padding(padding))
+        if (place == Navigator.TODAY) TodayScreen(model, nav, Modifier.padding(padding))
         else ListsScreen(model, nav, Modifier.padding(padding))
     }
     if (adding) ModalBottomSheet({ adding = false }) {

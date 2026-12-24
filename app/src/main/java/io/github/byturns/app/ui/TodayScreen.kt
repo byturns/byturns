@@ -19,18 +19,17 @@ import java.time.LocalDate
 val listPadding = PaddingValues(bottom = 96.dp)
 
 @Composable
-fun TodayScreen(model: AppViewModel, nav: Navigator, undo: UndoBar, modifier: Modifier) {
+fun TodayScreen(model: AppViewModel, nav: Navigator, modifier: Modifier) {
     val loaded = model.today.collectAsStateWithLifecycle().value
     // Lets the opening time be measured up to the list itself, not the empty screen before it.
     ReportDrawnWhen { loaded != null }
     val state = loaded ?: return
-    val tick = rememberTicker(model, undo)
     if (!state.hasLists) return EmptyScreen(R.string.lists_empty, R.string.new_checklist, modifier) { nav.open("editList") }
     if (state.overdue.isEmpty() && state.groups.isEmpty()) return EmptyScreen(R.string.today_empty, R.string.see_lists, modifier) { nav.tab(Navigator.LISTS) }
 
     LazyColumn(modifier.fillMaxSize(), contentPadding = listPadding) {
         items(state.overdue, { it.occurrence!!.id }, { "item" }) { row ->
-            ItemLine(row, stringResource(R.string.overdue_since, shortDate(row.occurrence!!.dueDate)), { tick(row) }, { nav.open("editItem/${row.item.id}") }, Modifier.animateItem())
+            ItemLine(row, stringResource(R.string.overdue_since, shortDate(row.occurrence!!.dueDate)), { model.tick(row) }, { nav.open("editItem/${row.item.id}") }, Modifier.animateItem())
         }
         for (group in state.groups) {
             item(group.checklist.id, "header") {
@@ -42,7 +41,7 @@ fun TodayScreen(model: AppViewModel, nav: Navigator, undo: UndoBar, modifier: Mo
                 )
             }
             items(group.rows, { it.occurrence!!.id }, { "item" }) { row ->
-                ItemLine(row, todayLine(row, group, state.today), { tick(row) }, { nav.open("editItem/${row.item.id}") })
+                ItemLine(row, todayLine(row, group, state.today), { model.tick(row) }, { nav.open("editItem/${row.item.id}") })
             }
         }
     }

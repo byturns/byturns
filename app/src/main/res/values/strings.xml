@@ -11,6 +11,7 @@
     <string name="save">Save</string>
     <string name="cancel">Cancel</string>
     <string name="undo">Undo</string>
+    <string name="redo">Redo</string>
     <string name="delete">Delete</string>
     <string name="settings">Settings</string>
     <string name="done">Done</string>
@@ -39,6 +40,7 @@
     <string name="checklist_empty">Add the first item.</string>
     <string name="all_done">All done</string>
     <string name="next_due">Next: %1$s</string>
+    <string name="rule_and_next_due">%1$s. Next: %2$s</string>
     <string name="not_scheduled">Not scheduled</string>
     <string name="key_item">key</string>
     <string name="show_note">Show note</string>
@@ -54,8 +56,6 @@
     <string name="edit_section">Edit section</string>
     <string name="section_name">Section name</string>
     <string name="delete_section_note">Deleting a section keeps its items.</string>
-    <string name="ticked">Done: %1$s</string>
-    <string name="unticked">Not done: %1$s</string>
     <string name="deleted">Deleted: %1$s</string>
 
     <!-- Editing an item -->
@@ -88,7 +88,8 @@
     <string name="repeat_daily">Every day</string>
     <string name="repeat_weekdays">Every weekday</string>
     <string name="repeat_weekly">On chosen days</string>
-    <string name="repeat_any_day">Any day of the week</string>
+    <string name="repeat_any_day">Once a week, any day</string>
+    <string name="repeat_monthly_choice">Every month</string>
     <string name="repeat_monthly">Every month on the %1$s %2$s</string>
     <string name="repeat_on">Every %1$s</string>
     <string name="repeat_other">Its own rule</string>
@@ -99,6 +100,13 @@
         <item>third</item>
         <item>fourth</item>
         <item>last</item>
+    </string-array>
+    <string-array name="ordinals_short">
+        <item>1st</item>
+        <item>2nd</item>
+        <item>3rd</item>
+        <item>4th</item>
+        <item>Last</item>
     </string-array>
 
     <!-- Settings -->

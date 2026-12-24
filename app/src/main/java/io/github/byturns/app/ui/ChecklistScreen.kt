@@ -69,6 +69,7 @@ fun ChecklistScreen(id: String, model: AppViewModel, nav: Navigator, undo: UndoB
     Scaffold(
         topBar = {
             BackBar(if (reordering) stringResource(R.string.reorder) else list.name, { if (reordering) reordering = false else nav.back() }) {
+                if (!reordering) UndoButtons(model)
                 if (reordering) TextButton({ reordering = false }) { Text(stringResource(R.string.done)) }
                 else MoreMenu(
                     R.string.edit_checklist to { nav.open("editList/$id") },
@@ -86,15 +87,14 @@ fun ChecklistScreen(id: String, model: AppViewModel, nav: Navigator, undo: UndoB
         when {
             state.rows.isEmpty() && sections.isEmpty() -> EmptyScreen(R.string.checklist_empty, R.string.new_item, modifier) { nav.open("newItem/$id") }
             reordering -> Reorder(state, model, modifier)
-            else -> Items(state, model, nav, undo, modifier) { section = it }
+            else -> Items(state, model, nav, modifier) { section = it }
         }
     }
     section?.let { SectionDialog(it, sections, model) { section = null } }
 }
 
 @Composable
-private fun Items(state: ChecklistState, model: AppViewModel, nav: Navigator, undo: UndoBar, modifier: Modifier, onSection: (Section) -> Unit) {
-    val tick = rememberTicker(model, undo)
+private fun Items(state: ChecklistState, model: AppViewModel, nav: Navigator, modifier: Modifier, onSection: (Section) -> Unit) {
     LazyColumn(modifier.fillMaxSize(), contentPadding = listPadding) {
         item("progress", "progress") { Progress(state) }
         for ((section, rows) in state.groups) {
@@ -109,7 +109,7 @@ private fun Items(state: ChecklistState, model: AppViewModel, nav: Navigator, un
                 )
             }
             items(rows, { it.item.id }, { "item" }) { row ->
-                ItemLine(row, checklistLine(row, state), { tick(row) }, { nav.open("editItem/${row.item.id}") }, showHistory = true)
+                ItemLine(row, checklistLine(row, state), { model.tick(row) }, { nav.open("editItem/${row.item.id}") }, showHistory = true)
             }
         }
     }
@@ -121,7 +121,11 @@ private fun checklistLine(row: ItemRow, state: ChecklistState): String? {
     val follows = state.checklist.isRoutine && schedule.rule == null
     return when {
         row.overdue -> stringResource(R.string.overdue_since, shortDate(row.occurrence!!.dueDate))
-        row.occurrence == null -> row.nextDue?.let { stringResource(R.string.next_due, shortDate(it)) } ?: stringResource(R.string.not_scheduled)
+        row.occurrence == null -> when {
+            row.nextDue == null -> stringResource(R.string.not_scheduled)
+            follows -> stringResource(R.string.next_due, shortDate(row.nextDue))
+            else -> stringResource(R.string.rule_and_next_due, schedule.inWords(state.checklist.isRoutine), shortDate(row.nextDue))
+        }
         follows -> schedule.time?.let { clock(it) }
         else -> schedule.inWords(state.checklist.isRoutine)
     }

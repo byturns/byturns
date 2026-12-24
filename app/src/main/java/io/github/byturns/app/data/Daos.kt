@@ -52,6 +52,12 @@ interface ChecklistDao {
     @Upsert suspend fun saveSections(sections: List<Section>)
     @Upsert suspend fun saveChecklists(checklists: List<Checklist>)
 
+    @Query("SELECT * FROM checklists") suspend fun everyChecklist(): List<Checklist>
+    @Query("SELECT * FROM sections") suspend fun everySection(): List<Section>
+    @Query("SELECT * FROM items") suspend fun everyItem(): List<Item>
+    @Query("SELECT * FROM rotations") suspend fun everyRotation(): List<Rotation>
+    @Upsert suspend fun saveRotations(rotations: List<Rotation>)
+
     /** Leaves out the items of a deleted checklist too. */
     @Query(
         "SELECT items.* FROM items JOIN checklists ON checklists.id = items.checklist_id " +
@@ -106,6 +112,10 @@ interface OccurrenceDao {
 
     @Query("SELECT * FROM occurrences WHERE deleted_at IS NULL AND id = :id")
     suspend fun byId(id: String): Occurrence?
+
+    /** Deleted ones too. */
+    @Query("SELECT * FROM occurrences WHERE id IN (:ids)")
+    suspend fun byIds(ids: List<String>): List<Occurrence>
 
     /** The rows that can still change by themselves. */
     @Query("SELECT * FROM occurrences WHERE deleted_at IS NULL AND outcome IN ('OPEN', 'PAUSED') ORDER BY due_date")

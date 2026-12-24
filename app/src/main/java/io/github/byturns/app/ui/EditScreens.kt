@@ -48,6 +48,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -62,23 +63,29 @@ import io.github.byturns.app.data.Item
 import io.github.byturns.app.data.Schedule
 import io.github.byturns.app.data.newId
 import java.time.DayOfWeek
+import java.time.LocalDate
 import java.time.LocalTime
 import java.time.format.TextStyle
 
 /** The parts of a schedule being edited, in a form that survives the phone being turned. */
-private class ScheduleForm(repeat: Repeat, days: Set<DayOfWeek>, time: LocalTime?) {
-    constructor(schedule: Schedule, inRoutine: Boolean) : this(schedule.repeat(inRoutine), schedule.daysOfWeek(), schedule.time)
+private class ScheduleForm(repeat: Repeat, days: Set<DayOfWeek>, nth: Nth, time: LocalTime?) {
+    constructor(schedule: Schedule, inRoutine: Boolean, today: LocalDate) :
+        this(schedule.repeat(inRoutine), schedule.daysOfWeek(), schedule.nth() ?: Nth.of(today), schedule.time)
 
     var repeat by mutableStateOf(repeat)
     var days by mutableStateOf(days)
+    var nth by mutableStateOf(nth)
     var time by mutableStateOf(time)
+
+    fun applyTo(schedule: Schedule) = schedule.with(repeat, days, nth).copy(time = time)
 
     companion object {
         val Saver = listSaver<ScheduleForm, String>(
-            { listOf(it.repeat.name, it.days.joinToString(","), it.time?.toString().orEmpty()) },
-            { (repeat, days, time) ->
+            { listOf(it.repeat.name, it.days.joinToString(","), it.nth.number.toString(), it.nth.day.name, it.time?.toString().orEmpty()) },
+            { (repeat, days, number, day, time) ->
                 ScheduleForm(
                     Repeat.valueOf(repeat), days.split(",").filter { it.isNotEmpty() }.map(DayOfWeek::valueOf).toSet(),
+                    Nth(number.toInt(), DayOfWeek.valueOf(day)),
                     time.takeIf { it.isNotEmpty() }?.let(LocalTime::parse),
                 )
             },
@@ -90,6 +97,7 @@ private class ScheduleForm(repeat: Repeat, days: Set<DayOfWeek>, time: LocalTime
 fun EditItemScreen(itemId: String?, listId: String?, model: AppViewModel, nav: Navigator, undo: UndoBar) {
     val lists = model.checklists.collectAsStateWithLifecycle().value ?: return
     val items = model.items.collectAsStateWithLifecycle().value ?: return
+    val today = model.today.collectAsStateWithLifecycle().value?.today ?: return
     val old = remember { items.find { it.id == itemId } }
     if (itemId != null && old == null) return LaunchedEffect(Unit) { nav.back() }
 
@@ -102,17 +110,16 @@ fun EditItemScreen(itemId: String?, listId: String?, model: AppViewModel, nav: N
     var isKey by rememberSaveable { mutableStateOf(old?.isKey ?: false) }
     var keep by rememberSaveable { mutableStateOf(old?.keepUntilDone ?: false) }
     val schedule = rememberSaveable(list.isRoutine, saver = ScheduleForm.Saver) {
-        ScheduleForm(old?.schedule ?: if (list.isRoutine) Schedule() else Schedule("FREQ=DAILY"), list.isRoutine)
+        ScheduleForm(old?.schedule ?: if (list.isRoutine) Schedule() else Schedule("FREQ=DAILY"), list.isRoutine, today)
     }
     val sections by remember(list.id) { model.sections(list.id) }.collectAsStateWithLifecycle(emptyList())
-    val today = model.today.collectAsStateWithLifecycle().value?.today ?: return
     val deleted = stringResource(R.string.deleted)
 
     fun save() {
         val base = old ?: Item(newItemId, list.id, text = "", position = 0, state = unsaved)
         val item = base.copy(
             checklistId = list.id, sectionId = sectionId?.takeIf { id -> sections.any { it.id == id } }, text = text.trim(), note = note.trim(),
-            isKey = isKey, keepUntilDone = keep, schedule = base.schedule.with(schedule.repeat, schedule.days, today).copy(time = schedule.time),
+            isKey = isKey, keepUntilDone = keep, schedule = schedule.applyTo(base.schedule),
         )
         model.launch { model.store.saveItem(item) }
         nav.back()
@@ -120,8 +127,7 @@ fun EditItemScreen(itemId: String?, listId: String?, model: AppViewModel, nav: N
 
     EditScreen(if (old == null) R.string.new_item else R.string.edit_item, text.isNotBlank(), nav, ::save,
         onDelete = old?.let { item -> {
-            model.launch { model.store.deleteItem(item.id) }
-            undo.show(deleted.format(item.text)) { model.launch { model.store.restoreItem(item.id) } }
+            model.launch { model.store.deleteItem(item.id); undo.show(deleted.format(item.text), model) }
             nav.back()
         } },
     ) {
@@ -131,7 +137,7 @@ fun EditItemScreen(itemId: String?, listId: String?, model: AppViewModel, nav: N
             val none = stringResource(R.string.no_section)
             Choice(R.string.section, sections.find { it.id == sectionId }?.name ?: none, listOf(null to none) + sections.map { it.id to it.name }) { sectionId = it }
         }
-        RepeatFields(schedule, old?.schedule, list.isRoutine, today)
+        RepeatFields(schedule, list.isRoutine, today)
         TimeField(schedule)
         SwitchRow(R.string.key_item_title, R.string.key_item_note, isKey) { isKey = it }
         SwitchRow(R.string.keep_title, R.string.keep_note, keep) { keep = it }
@@ -154,12 +160,12 @@ fun EditChecklistScreen(id: String, model: AppViewModel, nav: Navigator, undo: U
     var name by rememberSaveable { mutableStateOf(old?.name.orEmpty()) }
     var kind by rememberSaveable { mutableStateOf(old?.kind ?: ChecklistKind.ROUTINE) }
     var colour by rememberSaveable { mutableStateOf(old?.colour ?: ListColour.entries.let { it[(lists.size * 3 + 1) % it.size] }.id) }
-    val schedule = rememberSaveable(saver = ScheduleForm.Saver) { ScheduleForm(old?.schedule?.takeIf { it.rule != null } ?: Schedule("FREQ=DAILY"), false) }
+    val schedule = rememberSaveable(saver = ScheduleForm.Saver) { ScheduleForm(old?.schedule?.takeIf { it.rule != null } ?: Schedule("FREQ=DAILY"), false, today) }
     val deleted = stringResource(R.string.deleted)
 
     fun save() {
         val base = old ?: Checklist(newListId, name = "", kind = kind, colour = colour, position = 0, state = unsaved)
-        val its = if (kind == ChecklistKind.ROUTINE) base.schedule.with(schedule.repeat, schedule.days, today).copy(time = schedule.time) else base.schedule
+        val its = if (kind == ChecklistKind.ROUTINE) schedule.applyTo(base.schedule) else base.schedule
         model.launch { model.store.saveChecklist(base.copy(name = name.trim(), kind = kind, colour = colour, schedule = its)) }
         nav.back()
         if (old == null) nav.open("list/$newListId")
@@ -167,8 +173,7 @@ fun EditChecklistScreen(id: String, model: AppViewModel, nav: Navigator, undo: U
 
     EditScreen(if (old == null) R.string.new_checklist else R.string.edit_checklist, name.isNotBlank(), nav, ::save,
         onDelete = old?.let { list -> {
-            model.launch { model.store.deleteChecklist(list.id) }
-            undo.show(deleted.format(list.name)) { model.launch { model.store.restoreChecklist(list.id) } }
+            model.launch { model.store.deleteChecklist(list.id); undo.show(deleted.format(list.name), model) }
             nav.tab(Navigator.LISTS)
         } },
     ) {
@@ -180,7 +185,7 @@ fun EditChecklistScreen(id: String, model: AppViewModel, nav: Navigator, undo: U
             RadioRow(stringResource(R.string.kind_recurring), kind == ChecklistKind.RECURRING, stringResource(R.string.kind_recurring_note)) { kind = ChecklistKind.RECURRING }
         }
         if (kind == ChecklistKind.ROUTINE) {
-            RepeatFields(schedule, old?.schedule, null, today)
+            RepeatFields(schedule, null, today)
             TimeField(schedule)
         }
         FieldLabel(R.string.colour)
@@ -263,9 +268,9 @@ private fun SwitchRow(@StringRes title: Int, @StringRes note: Int, on: Boolean, 
 
 /** A row that shows its value, and opens a list of choices. */
 @Composable
-private fun <T> Choice(@StringRes label: Int, value: String, choices: List<Pair<T, String>>, onChoose: (T) -> Unit) {
+private fun <T> Choice(@StringRes label: Int, value: String, choices: List<Pair<T, String>>, inWords: String? = null, onChoose: (T) -> Unit) {
     var open by remember { mutableStateOf(false) }
-    ValueRow(label, value) { open = true }
+    ValueRow(label, inWords ?: value) { open = true }
     if (open) AlertDialog(
         { open = false },
         title = { Text(stringResource(label)) },
@@ -284,8 +289,7 @@ private fun ValueRow(@StringRes label: Int, value: String, onClick: () -> Unit) 
 
 /** @param inRoutine null when editing the routine itself, which can't follow another one or happen just once. */
 @Composable
-private fun RepeatFields(form: ScheduleForm, old: Schedule?, inRoutine: Boolean?, today: java.time.LocalDate) {
-    val monthly = old?.takeIf { it.repeat(false) == Repeat.MONTHLY } ?: Schedule().with(Repeat.MONTHLY, emptySet(), today)
+private fun RepeatFields(form: ScheduleForm, inRoutine: Boolean?, today: LocalDate) {
     val choices = buildList {
         if (inRoutine == true) add(Repeat.WITH_ROUTINE to stringResource(R.string.repeat_routine))
         add(Repeat.DAILY to stringResource(R.string.repeat_daily))
@@ -293,28 +297,40 @@ private fun RepeatFields(form: ScheduleForm, old: Schedule?, inRoutine: Boolean?
         add(Repeat.ON_DAYS to stringResource(R.string.repeat_weekly))
         if (inRoutine == false) {
             add(Repeat.ANY_DAY to stringResource(R.string.repeat_any_day))
-            add(Repeat.MONTHLY to monthlyInWords(monthly.rule!!))
+            add(Repeat.MONTHLY to stringResource(R.string.repeat_monthly_choice))
             add(Repeat.NONE to stringResource(R.string.repeat_none))
         }
         // A rule made elsewhere that these choices can't show. It stays as it is unless another is chosen.
         if (none { it.first == form.repeat }) add(form.repeat to stringResource(R.string.repeat_other))
     }
-    Choice(R.string.repeats, choices.first { it.first == form.repeat }.second, choices) {
+    val inWords = if (form.repeat == Repeat.MONTHLY) monthlyInWords(form.nth) else null
+    Choice(R.string.repeats, choices.first { it.first == form.repeat }.second, choices, inWords) {
         form.repeat = it
         if (it == Repeat.ON_DAYS && form.days.isEmpty()) form.days = setOf(today.dayOfWeek)
     }
-    if (form.repeat == Repeat.ON_DAYS) Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(4.dp)) {
-        for (day in DayOfWeek.entries) {
-            val chosen = day in form.days
-            val colours = MaterialTheme.colorScheme
-            Box(
-                Modifier.weight(1f).heightIn(min = 48.dp).clip(RoundedCornerShape(8.dp))
-                    .background(if (chosen) colours.primary else colours.surfaceContainer)
-                    // At least one day stays chosen.
-                    .toggleable(chosen, role = Role.Checkbox) { on -> (if (on) form.days + day else form.days - day).let { if (it.isNotEmpty()) form.days = it } },
-                Alignment.Center,
-            ) { Text(day.label(TextStyle.SHORT), style = MaterialTheme.typography.labelLarge, color = if (chosen) colours.onPrimary else colours.onSurface) }
-        }
+    val days = DayOfWeek.entries.map { it to it.label(TextStyle.SHORT) }
+    if (form.repeat == Repeat.ON_DAYS) PickRow(days, form.days, Role.Checkbox) { day ->
+        // At least one day stays chosen.
+        (if (day in form.days) form.days - day else form.days + day).let { if (it.isNotEmpty()) form.days = it }
+    }
+    if (form.repeat == Repeat.MONTHLY) {
+        val numbers = listOf(1, 2, 3, 4, -1).zip(stringArrayResource(R.array.ordinals_short))
+        PickRow(numbers, setOf(form.nth.number), Role.RadioButton) { form.nth = form.nth.copy(number = it) }
+        PickRow(days, setOf(form.nth.day), Role.RadioButton) { form.nth = form.nth.copy(day = it) }
+    }
+}
+
+/** Equal boxes in a row, to pick one or several from. */
+@Composable
+private fun <T> PickRow(choices: List<Pair<T, String>>, chosen: Set<T>, role: Role, onPick: (T) -> Unit) = Row(Modifier.fillMaxWidth().padding(bottom = 4.dp), Arrangement.spacedBy(4.dp)) {
+    val colours = MaterialTheme.colorScheme
+    for ((choice, label) in choices) {
+        val on = choice in chosen
+        Box(
+            Modifier.weight(1f).heightIn(min = 48.dp).clip(RoundedCornerShape(8.dp)).background(if (on) colours.primary else colours.surfaceContainer)
+                .toggleable(on, role = role) { onPick(choice) },
+            Alignment.Center,
+        ) { Text(label, style = MaterialTheme.typography.labelLarge, color = if (on) colours.onPrimary else colours.onSurface) }
     }
 }
 

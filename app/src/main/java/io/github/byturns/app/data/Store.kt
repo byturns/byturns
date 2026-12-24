@@ -9,13 +9,18 @@ class Store(private val db: ByturnsDatabase, private val clock: () -> ZonedDateT
     val lists = db.checklists()
     val history = db.occurrences()
     val keeper = HistoryKeeper(db)
+    private val changes = UndoHistory()
+    val undoState get() = changes.state
 
     /** In the phone's time zone as it is now, as that can change while the app is open. */
     fun now(): ZonedDateTime = clock()
 
     suspend fun bringUpToDate() = keeper.bringUpToDate(now())
 
-    suspend fun mark(occurrenceId: String, outcome: Outcome) = keeper.mark(occurrenceId, outcome, now())
+    suspend fun mark(occurrenceId: String, outcome: Outcome) = change(occurrenceId) { now, _ -> keeper.mark(occurrenceId, outcome, now) }
+
+    suspend fun undo() { changes.undo()?.let { putBack(it.before, instead = it.after) } }
+    suspend fun redo() { changes.redo()?.let { putBack(it.after, instead = it.before) } }
 
     suspend fun saveChecklist(checklist: Checklist) = change { now, today ->
         val old = lists.checklist(checklist.id)
@@ -60,15 +65,45 @@ class Store(private val db: ByturnsDatabase, private val clock: () -> ZonedDateT
     }
 
     suspend fun deleteItem(id: String) = change { now, _ -> lists.deleteItem(id, now.toInstant()) }
-    suspend fun restoreItem(id: String) = change { now, _ -> lists.restoreItem(id, now.toInstant()) }
     suspend fun deleteChecklist(id: String) = change { now, _ -> lists.deleteChecklist(id, now.toInstant()) }
-    suspend fun restoreChecklist(id: String) = change { now, _ -> lists.restoreChecklist(id, now.toInstant()) }
 
     suspend fun saveSetting(name: String, value: String) = lists.save(Setting(name, value, RowState(now().toInstant())))
 
-    private suspend fun change(block: suspend (now: ZonedDateTime, today: LocalDate) -> Unit) = db.withTransaction {
+    /** Every change goes through here, so every change can be undone. */
+    private suspend fun change(marking: String? = null, block: suspend (now: ZonedDateTime, today: LocalDate) -> Unit) {
+        val change = db.withTransaction {
+            val now = now()
+            keeper.bringUpToDate(now)
+            val before = snapshot(listOfNotNull(marking))
+            block(now, keeper.engine().dayOf(now.toLocalDateTime()))
+            keeper.bringUpToDate(now)
+            val after = snapshot(before.occurrences.keys)
+            Change(before.minus(after), after.minus(before))
+        }
+        if (change.before != change.after) changes.add(change)
+    }
+
+    /** @param alsoIds history rows to include even if they are settled. The open ones always are. */
+    private suspend fun snapshot(alsoIds: Collection<String>) = Snapshot(
+        lists.everyChecklist().associateBy { it.id }, lists.everySection().associateBy { it.id },
+        lists.everyItem().associateBy { it.id }, lists.everyRotation().associateBy { it.id },
+        // Older phones allow at most 999 values in one query.
+        (alsoIds.chunked(500).flatMap { history.byIds(it) } + history.unsettled()).associateBy { it.id },
+    )
+
+    /** Puts rows back as they were. A row that didn't exist then gets a deletion marker. Each is dated now, as it is a new edit. */
+    private suspend fun putBack(rows: Snapshot, instead: Snapshot) = db.withTransaction {
         val now = now()
-        block(now, keeper.engine().dayOf(now.toLocalDateTime()))
+        val at = now.toInstant()
+        val gone = RowState(at, deletedAt = at)
+        fun RowState.dated() = copy(changedAt = at)
+        fun <T> all(wanted: Map<String, T>, there: Map<String, T>, date: (T) -> T, delete: (T) -> T) =
+            wanted.values.map(date) + (there - wanted.keys).values.map(delete)
+        lists.saveChecklists(all(rows.checklists, instead.checklists, { it.copy(state = it.state.dated()) }, { it.copy(state = gone) }))
+        lists.saveSections(all(rows.sections, instead.sections, { it.copy(state = it.state.dated()) }, { it.copy(state = gone) }))
+        lists.saveRotations(all(rows.rotations, instead.rotations, { it.copy(state = it.state.dated()) }, { it.copy(state = gone) }))
+        lists.saveItems(all(rows.items, instead.items, { it.copy(state = it.state.dated()) }, { it.copy(state = gone) }))
+        history.save(all(rows.occurrences, instead.occurrences, { it.copy(state = it.state.dated()) }, { it.copy(state = gone) }))
         keeper.bringUpToDate(now)
     }
 
