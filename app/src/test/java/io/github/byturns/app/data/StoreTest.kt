@@ -110,6 +110,21 @@ class StoreTest {
         assertEquals(listOf(21 to Outcome.OPEN), rows("a"))
     }
 
+    @Test fun movingTheFirstDayMovesTheItem() = runTest {
+        store.saveChecklist(chores)
+        store.saveItem(item("a", "FREQ=DAILY;COUNT=1"))
+        assertEquals(1, rows("a").size)
+        val today = store.lists.item("a")!!.schedule.start!!
+        store.saveItem(store.lists.item("a")!!.let { it.copy(schedule = it.schedule.copy(start = today.plusDays(2))) })
+        assertEquals(emptyList<Any>(), rows("a"))
+        // Another rule keeps a first day that is still to come.
+        store.saveItem(store.lists.item("a")!!.let { it.copy(schedule = it.schedule.copy(rule = "FREQ=DAILY")) })
+        assertEquals(today.plusDays(2), store.lists.item("a")!!.schedule.start)
+        now = now.plusDays(2)
+        store.bringUpToDate()
+        assertEquals(1, rows("a").size)
+    }
+
     private suspend fun screen() = listOf(store.lists.checklists().map { it.name }, store.lists.items().map { Triple(it.text, it.sectionId, it.schedule) }, rows("a"), rows("b"))
 
     @Test fun everyChangeCanBeUndoneAndRedone() = runTest {

@@ -84,15 +84,45 @@
 
     <!-- Repeats -->
     <string name="repeat_routine">With the routine</string>
-    <string name="repeat_none">Once, today</string>
     <string name="repeat_daily">Every day</string>
     <string name="repeat_weekdays">Every weekday</string>
-    <string name="repeat_weekly">On chosen days</string>
+    <string name="repeat_weekly">On chosen days of the week</string>
+    <string name="repeat_every_days_choice">Every few days</string>
     <string name="repeat_any_day">Once a week, any day</string>
-    <string name="repeat_monthly_choice">Every month</string>
-    <string name="repeat_monthly">Every month on the %1$s %2$s</string>
-    <string name="repeat_on">Every %1$s</string>
+    <string name="repeat_any_day_month">Once a month, any day</string>
+    <string name="repeat_monthly_choice">Every month, by weekday</string>
+    <string name="repeat_dates_choice">Every month, by date</string>
+    <string name="repeat_yearly_choice">Every year</string>
+    <string name="repeat_once_choice">Once, on a date</string>
     <string name="repeat_other">Its own rule</string>
+    <plurals name="every_days">
+        <item quantity="one">Every day</item>
+        <item quantity="other">Every %1$d days</item>
+    </plurals>
+    <plurals name="every_weeks">
+        <item quantity="one">Every week</item>
+        <item quantity="other">Every %1$d weeks</item>
+    </plurals>
+    <plurals name="every_months">
+        <item quantity="one">Every month</item>
+        <item quantity="other">Every %1$d months</item>
+    </plurals>
+    <string name="less_often_apart">Closer together</string>
+    <string name="more_often_apart">Further apart</string>
+    <!-- "Every Monday" -->
+    <string name="repeat_on">Every %1$s</string>
+    <!-- "Every 2 weeks on Monday and Friday" -->
+    <string name="repeat_on_days">%1$s on %2$s</string>
+    <!-- "Every month on the first and third Monday" -->
+    <string name="repeat_monthly">%1$s on the %2$s %3$s</string>
+    <!-- "Every month on the 1st and 15th" -->
+    <string name="repeat_on_the">%1$s on the %2$s</string>
+    <string name="last_day">last day</string>
+    <string name="last_day_choice">Last day of the month</string>
+    <string name="repeat_yearly">Every year on %1$s</string>
+    <string name="repeat_once">Once, on %1$s</string>
+    <string name="date">Date</string>
+    <string name="counted_from">Counted from</string>
     <string name="with_time">%1$s at %2$s</string>
     <string-array name="ordinals">
         <item>first</item>
@@ -116,6 +146,11 @@
     <string name="theme_dark">Always dark</string>
     <string name="wallpaper_colours">Wallpaper colours</string>
     <string name="wallpaper_colours_note">Use colours from your wallpaper, not teal</string>
+
+    <string name="days_and_weeks">Days and weeks</string>
+    <string name="day_start">A new day starts at</string>
+    <string name="day_start_note">%1$s. Until then, ticks count for the day before</string>
+    <string name="week_start">A week starts on</string>
 
     <!-- List colours, as read out -->
     <string name="colour_red">Red</string>

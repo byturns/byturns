@@ -117,8 +117,9 @@ class Store(private val db: ByturnsDatabase, private val clock: () -> ZonedDateT
     private fun Schedule.countedFrom(old: Schedule?, today: LocalDate): Schedule = when {
         old != null && old.rule == rule && old.anyDay == anyDay -> copy(start = start ?: old.start ?: today)
         old == null -> copy(start = start ?: today)
-        else -> copy(start = start?.takeIf { it != old.start && it > today } ?: today)
+        else -> copy(start = start?.takeIf { it > today } ?: today)
     }
 
-    private fun Schedule.differsFrom(other: Schedule) = copy(start = null) != other.copy(start = null)
+    /** @param new its first day only counts if it was given one. */
+    private fun Schedule.differsFrom(new: Schedule) = this != new.copy(start = new.start ?: start)
 }
