@@ -21,7 +21,8 @@ import java.util.UUID
  *      from another device or an old backup.
  *
  * Dates and times are local wall-clock values with no time zone: 18:00 stays 18:00 when the clocks
- * change and in another country. Only "when it happened" values (changedAt, deletedAt, doneAt) are instants.
+ * change and in another country. That includes doneAt, so "on time or late" stays right after a trip abroad.
+ * Only changedAt and deletedAt are instants, as they compare edits, not times of day.
  */
 
 fun newId(): String = UUID.randomUUID().toString()
@@ -45,7 +46,8 @@ enum class Outcome { OPEN, DONE, NOT_DONE, SKIPPED, PAUSED }
  * When something repeats.
  *
  * @property rule an iCalendar (RFC 5545) RRULE, such as FREQ=MONTHLY;BYDAY=1MO. Null means no repeat.
- * @property start the first day the rule counts from.
+ * @property start the first day the rule counts from. For an item that follows its routine, the first day it counts,
+ *   so an item added today isn't "not done" for the days before.
  * @property anyDay due at any time in the week, month or year, not on one day.
  */
 data class Schedule(
@@ -160,7 +162,7 @@ data class Occurrence(
     /** From this local time on, an unticked occurrence is not done. */
     @ColumnInfo(name = "period_end") val periodEnd: LocalDateTime,
     val outcome: Outcome = Outcome.OPEN,
-    @ColumnInfo(name = "done_at") val doneAt: Instant? = null,
+    @ColumnInfo(name = "done_at") val doneAt: LocalDateTime? = null,
     /** True when the outcome was changed by hand after the period ended. */
     @ColumnInfo(name = "edited_later") val editedLater: Boolean = false,
     /** For an item that opens a rotation: the procedure whose turn it was. */

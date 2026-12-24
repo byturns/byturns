@@ -34,7 +34,7 @@ class MigrationTest {
                 // Version 1 columns only. If a later version changes them, give that version its own rows here.
                 db.execSQL("INSERT INTO checklists (id, name, kind, mode, colour, position, any_day, changed_at) VALUES ('c1', 'Chores', 'RECURRING', 'DO_CONFIRM', 'green', 0, 0, 1000)")
                 db.execSQL("INSERT INTO items (id, checklist_id, text, note, position, rule, start_date, time, any_day, is_key, keep_until_done, changed_at) VALUES ('i1', 'c1', 'Water the plants', '', 0, 'FREQ=DAILY;INTERVAL=3', '2026-12-01', '18:00', 0, 1, 0, 1000)")
-                db.execSQL("INSERT INTO occurrences (id, item_id, due_date, due_time, period_end, outcome, done_at, edited_later, changed_at) VALUES ('o1', 'i1', '2026-12-01', '18:00', '2026-12-02T03:00', 'DONE', 2000, 0, 2000)")
+                db.execSQL("INSERT INTO occurrences (id, item_id, due_date, due_time, period_end, outcome, done_at, edited_later, changed_at) VALUES ('o1', 'i1', '2026-12-01', '18:00', '2026-12-02T03:00', 'DONE', '2026-12-01T18:05', 0, 2000)")
             }
             helper.runMigrationsAndValidate(name, ByturnsDatabase.VERSION, true, *ByturnsDatabase.MIGRATIONS).close()
 

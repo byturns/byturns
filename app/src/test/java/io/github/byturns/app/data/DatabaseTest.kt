@@ -77,8 +77,10 @@ class DatabaseTest {
         val day = LocalDate.of(2026, 12, 1)
         val open = Occurrence(Occurrence.idFor(item.id, day), item.id, day, periodEnd = LocalDateTime.of(2026, 12, 7, 3, 0), state = RowState(before))
         db.occurrences().save(listOf(open))
-        db.occurrences().save(listOf(open.copy(outcome = Outcome.DONE, doneAt = later, state = RowState(later))))
-        assertEquals(Outcome.DONE, db.occurrences().forItem(item.id).single().outcome)
+        db.occurrences().save(listOf(open.copy(outcome = Outcome.DONE, doneAt = LocalDateTime.of(2026, 12, 1, 18, 5), state = RowState(later))))
+        val saved = db.occurrences().forItem(item.id).single()
+        assertEquals(Outcome.DONE, saved.outcome)
+        assertEquals(LocalDateTime.of(2026, 12, 1, 18, 5), saved.doneAt)
         assertNotEquals(open.id, Occurrence.idFor(item.id, day.plusDays(7)))
     }
 }

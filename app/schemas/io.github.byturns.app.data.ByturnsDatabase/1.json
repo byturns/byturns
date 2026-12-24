@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "database": {
     "version": 1,
-    "identityHash": "b379a3c22d4e0e011a68eafc829bbd69",
+    "identityHash": "ddaf239092c6f7f8a9e966346de32c11",
     "entities": [
       {
         "tableName": "checklists",
@@ -486,7 +486,7 @@
       },
       {
         "tableName": "occurrences",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `item_id` TEXT NOT NULL, `due_date` TEXT NOT NULL, `due_time` TEXT, `period_end` TEXT NOT NULL, `outcome` TEXT NOT NULL, `done_at` INTEGER, `edited_later` INTEGER NOT NULL, `procedure_id` TEXT, `changed_at` INTEGER NOT NULL, `deleted_at` INTEGER, PRIMARY KEY(`id`), FOREIGN KEY(`item_id`) REFERENCES `items`(`id`) ON UPDATE NO ACTION ON DELETE NO ACTION , FOREIGN KEY(`procedure_id`) REFERENCES `checklists`(`id`) ON UPDATE NO ACTION ON DELETE NO ACTION )",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `item_id` TEXT NOT NULL, `due_date` TEXT NOT NULL, `due_time` TEXT, `period_end` TEXT NOT NULL, `outcome` TEXT NOT NULL, `done_at` TEXT, `edited_later` INTEGER NOT NULL, `procedure_id` TEXT, `changed_at` INTEGER NOT NULL, `deleted_at` INTEGER, PRIMARY KEY(`id`), FOREIGN KEY(`item_id`) REFERENCES `items`(`id`) ON UPDATE NO ACTION ON DELETE NO ACTION , FOREIGN KEY(`procedure_id`) REFERENCES `checklists`(`id`) ON UPDATE NO ACTION ON DELETE NO ACTION )",
         "fields": [
           {
             "fieldPath": "id",
@@ -526,7 +526,7 @@
           {
             "fieldPath": "doneAt",
             "columnName": "done_at",
-            "affinity": "INTEGER"
+            "affinity": "TEXT"
           },
           {
             "fieldPath": "editedLater",
@@ -729,7 +729,7 @@
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'b379a3c22d4e0e011a68eafc829bbd69')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'ddaf239092c6f7f8a9e966346de32c11')"
     ]
   }
 }
