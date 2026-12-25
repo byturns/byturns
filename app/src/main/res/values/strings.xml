@@ -82,7 +82,14 @@
     <string name="reminder_line">Reminder · %1$s</string>
     <string name="no_reminder">No reminder</string>
     <string name="reminder_needs_time">Needs a time to remind you before</string>
-    <string name="remind_at">Remind at</string>
+    <string name="choose_when">Choose when…</string>
+    <string name="remind_me">Remind me</string>
+    <string name="at_set_time">At a set time</string>
+    <string name="before_its_time">Before its time</string>
+    <string name="minutes_before">Minutes before</string>
+    <string name="up_to_a_day">Up to 1440, which is a day</string>
+    <string name="fewer_days">Fewer days before</string>
+    <string name="more_days">More days before</string>
     <string name="remind_at_time">At its time</string>
     <string name="remind_on_day">On the day</string>
     <string name="remind_day_before">The day before</string>
