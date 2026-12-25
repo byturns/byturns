@@ -67,18 +67,16 @@ Text has a contrast of at least 4.5:1, and tick boxes at least 3:1.
 
 ### List colours
 
-Ten to choose from, based on [Catppuccin](https://catppuccin.com/) (MIT licence): Latte in light mode, Mocha in dark. Six light ones are darkened to reach 3:1. They are used for dots, never for text.
+Eight to choose from, as more would be hard to tell apart as small dots. Based on [Catppuccin](https://catppuccin.com/) (MIT licence): Latte in light mode, Mocha in dark. Four light ones are darkened to reach 3:1, and the dark green and teal are moved apart. They are used for dots, never for text.
 
 | Name | Light | Dark |
 |---|---|---|
 | Red | `#d20f39` | `#f38ba8` |
 | Peach | `#e65b08` | `#fab387` |
 | Yellow | `#bd7818` | `#f9e2af` |
-| Green | `#3e9b29` | `#a6e3a1` |
-| Teal | `#179299` | `#94e2d5` |
-| Sky | `#0091c9` | `#89dceb` |
+| Green | `#3e9b29` | `#8fd97f` |
+| Teal | `#179299` | `#6fd3d6` |
 | Blue | `#1e66f5` | `#89b4fa` |
-| Lavender | `#6a7eed` | `#b4befe` |
 | Mauve | `#8839ef` | `#cba6f7` |
 | Pink | `#c662ac` | `#f5c2e7` |
 
