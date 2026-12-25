@@ -100,6 +100,24 @@ class RemindersTest {
         assertEquals("2026-12-29T17:30", alarm)
     }
 
+    @Test fun beforeTheFirstUnlockTheAlarmIsSetAgainWithoutTheLists() = runTest {
+        val soon = java.time.Instant.now().plusSeconds(600).truncatedTo(java.time.temporal.ChronoUnit.MILLIS)
+        ReminderAlarm(context).set(soon)
+        val manager = context.getSystemService(AlarmManager::class.java)
+        val alarm = android.app.PendingIntent.getBroadcast(context, 0, android.content.Intent(context, ReminderReceiver::class.java), android.app.PendingIntent.FLAG_IMMUTABLE)
+        fun forget() = manager.cancel(alarm)
+        val phone = shadowOf(context.getSystemService(android.os.UserManager::class.java))
+        phone.setUserUnlocked(false)
+        forget()
+        ReminderReceiver().onReceive(context, android.content.Intent(android.content.Intent.ACTION_LOCKED_BOOT_COMPLETED))
+        assertEquals(soon.toEpochMilli(), alarms.scheduledAlarms.single().triggerAtMs)
+        ReminderAlarm(context).set(java.time.Instant.now().minusSeconds(5))
+        forget()
+        ReminderReceiver().onReceive(context, android.content.Intent())
+        assertEquals(0, alarms.scheduledAlarms.size)
+        phone.setUserUnlocked(true)
+    }
+
     @Test fun aReminderSetForATimeThatHasPassedWaitsForTheNext() = runTest {
         reminders.refresh()
         now = now.plusMinutes(5)

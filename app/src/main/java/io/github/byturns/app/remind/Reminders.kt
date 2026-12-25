@@ -1,6 +1,5 @@
 package io.github.byturns.app.remind
 
-import android.app.AlarmManager
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -9,8 +8,8 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
-import android.os.Build
 import android.os.PowerManager
+import android.os.UserManager
 import androidx.core.content.edit
 import io.github.byturns.app.ByturnsApp
 import io.github.byturns.app.MainActivity
@@ -39,12 +38,12 @@ data class Allowed(val notifications: Boolean, val exact: Boolean, val battery: 
  */
 class Reminders(private val context: Context, private val store: Store) {
     private val saved = context.getSharedPreferences("reminders", Context.MODE_PRIVATE)
-    private val alarms = context.getSystemService(AlarmManager::class.java)
+    private val alarm = ReminderAlarm(context)
     private val notifications = context.getSystemService(NotificationManager::class.java)
     private val oneAtATime = Mutex()
 
     fun allowed() = Allowed(
-        notifications.areNotificationsEnabled(), Build.VERSION.SDK_INT < 31 || alarms.canScheduleExactAlarms(),
+        notifications.areNotificationsEnabled(), alarm.exact,
         context.getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(context.packageName),
     )
 
@@ -73,17 +72,7 @@ class Reminders(private val context: Context, private val store: Store) {
         }
         takeAwayDone(items.map { it.id }.toSet())
         saved.edit { putLong(LAST, moment.toEpochMilli()) }
-        setAlarm(items.mapNotNull { times.next(it, lists.getValue(it.checklistId), moment) }.minOrNull())
-    }
-
-    private fun setAlarm(at: Instant?) {
-        val alarm = PendingIntent.getBroadcast(context, 0, Intent(context, ReminderReceiver::class.java), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-        if (at == null) return alarms.cancel(alarm)
-        try {
-            if (Build.VERSION.SDK_INT < 31 || alarms.canScheduleExactAlarms()) return alarms.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at.toEpochMilli(), alarm)
-        } catch (_: SecurityException) { // Taken back since the check.
-        }
-        alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at.toEpochMilli(), alarm)
+        alarm.set(items.mapNotNull { times.next(it, lists.getValue(it.checklistId), moment) }.minOrNull())
     }
 
     private fun show(reminder: DueReminder, today: LocalDate) {
@@ -147,6 +136,8 @@ class Reminders(private val context: Context, private val store: Store) {
 /** The alarm, the Done button, and what Android tells every app: the phone has started, its clock has changed, or the app was updated. */
 class ReminderReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
+        // Before the first unlock after a restart, the lists can't be read.
+        if (!context.getSystemService(UserManager::class.java).isUserUnlocked) return ReminderAlarm(context).setAgain(Instant.now())
         val app = context.applicationContext as ByturnsApp
         val done = intent.data?.takeIf { it.scheme == Reminders.DONE }?.schemeSpecificPart
         val pending = goAsync()
