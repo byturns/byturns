@@ -1,6 +1,7 @@
 package io.github.byturns.app.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.LocalActivity
 import androidx.annotation.PluralsRes
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
@@ -61,6 +62,8 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.byturns.app.R
 import io.github.byturns.app.data.Checklist
@@ -143,20 +146,19 @@ fun EditItemScreen(itemId: String?, listId: String?, model: AppViewModel, nav: N
     val schedule = rememberSaveable(list.isRoutine, saver = ScheduleForm.Saver) {
         ScheduleForm(old?.schedule ?: if (list.isRoutine) Schedule() else Schedule("FREQ=DAILY"), list.isRoutine)
     }
-    val sections by remember(list.id) { model.sections(list.id) }.collectAsStateWithLifecycle(emptyList())
+    val sections by remember(list.id) { model.sections(list.id) }.collectAsStateWithLifecycle(null)
     val deleted = stringResource(R.string.deleted)
 
     fun save() {
         val base = old ?: Item(newItemId, list.id, text = "", position = 0, state = unsaved)
         val item = base.copy(
-            checklistId = list.id, sectionId = sectionId?.takeIf { id -> sections.any { it.id == id } }, text = text.trim(), note = note.trim(),
+            checklistId = list.id, sectionId = sectionId?.takeIf { id -> sections?.any { it.id == id } != false }, text = text.trim().ifEmpty { base.text }, note = note.trim(),
             isKey = isKey, keepUntilDone = keep, schedule = schedule.applyTo(base.schedule, list.isRoutine, today),
         )
         model.launch { model.store.saveItem(item) }
-        nav.back()
     }
 
-    EditScreen(if (old == null) R.string.new_item else R.string.edit_item, text.isNotBlank(), nav, ::save,
+    EditScreen(if (old == null) R.string.new_item else R.string.edit_item, old == null, text.isNotBlank(), nav, ::save,
         onDelete = old?.let { item -> {
             model.launch { model.store.deleteItem(item.id); undo.show(deleted.format(item.text), model) }
             nav.back()
@@ -164,13 +166,13 @@ fun EditItemScreen(itemId: String?, listId: String?, model: AppViewModel, nav: N
     ) {
         NameField(R.string.item_text, text, isNew = old == null) { text = it }
         Choice(R.string.list, list.name, lists.filter { it.kind != ChecklistKind.PROCEDURE }.map { it.id to it.name }) { chosenList = it; sectionId = null }
-        if (sections.isNotEmpty()) {
+        if (!sections.isNullOrEmpty()) {
             val none = stringResource(R.string.no_section)
-            Choice(R.string.section, sections.find { it.id == sectionId }?.name ?: none, listOf(null to none) + sections.map { it.id to it.name }) { sectionId = it }
+            Choice(R.string.section, sections.orEmpty().find { it.id == sectionId }?.name ?: none, listOf(null to none) + sections.orEmpty().map { it.id to it.name }) { sectionId = it }
         }
         RepeatFields(schedule, schedule.applyTo(old?.schedule ?: Schedule(), list.isRoutine, today), list.isRoutine, state) { keep = true }
         TimeField(schedule)
-        if (old != null) Column(Modifier.fillMaxWidth().clickable(role = Role.Button) { nav.open("history/${old.id}") }.padding(vertical = 12.dp)) {
+        if (old != null) Column(Modifier.fillMaxWidth().clickable(role = Role.Button) { save(); nav.renew(); nav.open("history/${old.id}") }.padding(vertical = 12.dp)) {
             Text(stringResource(R.string.history), style = MaterialTheme.typography.bodyLarge)
             Text(stringResource(R.string.history_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
@@ -202,12 +204,10 @@ fun EditChecklistScreen(id: String, model: AppViewModel, nav: Navigator, undo: U
     fun save() {
         val base = old ?: Checklist(newListId, name = "", kind = kind, colour = colour, position = 0, state = unsaved)
         val its = if (kind == ChecklistKind.ROUTINE) schedule.applyTo(base.schedule, false, today) else base.schedule
-        model.launch { model.store.saveChecklist(base.copy(name = name.trim(), kind = kind, colour = colour, schedule = its)) }
-        nav.back()
-        if (old == null) nav.open("list/$newListId")
+        model.launch { model.store.saveChecklist(base.copy(name = name.trim().ifEmpty { base.name }, kind = kind, colour = colour, schedule = its)) }
     }
 
-    EditScreen(if (old == null) R.string.new_checklist else R.string.edit_checklist, name.isNotBlank(), nav, ::save,
+    EditScreen(if (old == null) R.string.new_checklist else R.string.edit_checklist, old == null, name.isNotBlank(), nav, ::save, onAdded = { nav.open("list/$newListId") },
         onDelete = old?.let { list -> {
             model.launch { model.store.deleteChecklist(list.id); undo.show(deleted.format(list.name), model) }
             nav.tab(Navigator.LISTS)
@@ -258,18 +258,30 @@ fun SettingsScreen(look: Look, model: AppViewModel, nav: Navigator) = Scaffold(t
     }
 }
 
+/** Changes to something that exists are saved on leaving, as one change to undo. Something new is only kept if it is added. */
 @Composable
 private fun EditScreen(
-    @StringRes title: Int, canSave: Boolean, nav: Navigator, onSave: () -> Unit, onDelete: (() -> Unit)?, content: @Composable ColumnScope.() -> Unit,
-) = Scaffold(
-    topBar = {
-        BackBar(stringResource(title), nav::back) {
-            if (onDelete != null) TextButton(onDelete) { Text(stringResource(R.string.delete), color = MaterialTheme.colorScheme.error) }
-            TextButton(onSave, enabled = canSave) { Text(stringResource(R.string.save)) }
-        }
-    },
-) { padding ->
-    Column(Modifier.padding(padding).imePadding().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp).padding(bottom = 24.dp), content = content)
+    @StringRes title: Int, isNew: Boolean, canAdd: Boolean, nav: Navigator, onSave: () -> Unit, onDelete: (() -> Unit)?, onAdded: () -> Unit = {},
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    val activity = LocalActivity.current
+    // It can still be tapped while it fades out.
+    var closed by remember { mutableStateOf(false) }
+    fun close(action: () -> Unit) { if (!closed) { closed = true; action() } }
+    fun leave() = close { if (!isNew) onSave(); nav.back() }
+
+    BackHandler { leave() }
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { if (!isNew && !closed && activity?.isChangingConfigurations != true) onSave() }
+    Scaffold(
+        topBar = {
+            BackBar(stringResource(title), ::leave) {
+                if (onDelete != null) TextButton({ close(onDelete) }) { Text(stringResource(R.string.delete), color = MaterialTheme.colorScheme.error) }
+                if (isNew) TextButton({ close { onSave(); nav.back(); onAdded() } }, enabled = canAdd) { Text(stringResource(R.string.add)) }
+            }
+        },
+    ) { padding ->
+        Column(Modifier.padding(padding).imePadding().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp).padding(bottom = 24.dp), content = content)
+    }
 }
 
 /** A new item or list starts with the keyboard open, ready to type. */
@@ -424,7 +436,7 @@ private fun DateField(@StringRes label: Int, date: LocalDate, today: LocalDate, 
     DatePickerDialog(
         { open = false },
         confirmButton = {
-            TextButton({ picker.selectedDateMillis?.let { onChoose(LocalDate.ofEpochDay(it / DAY_MILLIS)) }; open = false }) { Text(stringResource(R.string.save)) }
+            TextButton({ picker.selectedDateMillis?.let { onChoose(LocalDate.ofEpochDay(it / DAY_MILLIS)) }; open = false }) { Text(stringResource(R.string.ok)) }
         },
         dismissButton = { TextButton({ open = false }) { Text(stringResource(R.string.cancel)) } },
     ) { DatePicker(picker) }
@@ -462,7 +474,7 @@ private fun ClockDialog(@StringRes title: Int, time: LocalTime, onClose: () -> U
         onClose,
         title = { Text(stringResource(title)) },
         text = { TimePicker(picker) },
-        confirmButton = { TextButton({ onSave(LocalTime.of(picker.hour, picker.minute)); onClose() }) { Text(stringResource(R.string.save)) } },
+        confirmButton = { TextButton({ onSave(LocalTime.of(picker.hour, picker.minute)); onClose() }) { Text(stringResource(R.string.ok)) } },
         dismissButton = {
             Row {
                 if (onClear != null) TextButton({ onClear(); onClose() }) { Text(stringResource(R.string.clear_time)) }

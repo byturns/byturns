@@ -28,7 +28,9 @@ class Store(private val db: ByturnsDatabase, private val clock: () -> ZonedDateT
     suspend fun saveChecklist(checklist: Checklist) = change { now, today ->
         val old = lists.checklist(checklist.id)
         val position = old?.position ?: ((lists.checklists().maxOfOrNull { it.position } ?: -1) + 1)
-        lists.save(checklist.copy(position = position, schedule = checklist.schedule.countedFrom(old?.schedule, today), state = RowState(now.toInstant())))
+        val saved = checklist.copy(position = position, schedule = checklist.schedule.countedFrom(old?.schedule, today), state = RowState(now.toInstant()))
+        if (saved.copy(state = old?.state ?: saved.state) == old) return@change
+        lists.save(saved)
         if (old != null && old.schedule.differsFrom(checklist.schedule)) {
             lists.items().filter { it.checklistId == checklist.id && it.schedule.rule == null }.forEach { takeBackOpen(it, now, today) }
         }
@@ -38,7 +40,10 @@ class Store(private val db: ByturnsDatabase, private val clock: () -> ZonedDateT
         val old = lists.item(item.id)
         val moved = old != null && old.checklistId != item.checklistId
         val position = old?.position?.takeUnless { moved } ?: nextPosition(item.checklistId)
-        lists.save(item.copy(position = position, schedule = item.schedule.countedFrom(old?.schedule, today), state = RowState(now.toInstant())))
+        val saved = item.copy(position = position, schedule = item.schedule.countedFrom(old?.schedule, today), state = RowState(now.toInstant()))
+        // Nothing was changed, so there is nothing to undo.
+        if (saved.copy(state = old?.state ?: saved.state) == old) return@change
+        lists.save(saved)
         if (old != null && (moved || old.schedule.differsFrom(item.schedule))) takeBackOpen(old, now, today)
     }
 
