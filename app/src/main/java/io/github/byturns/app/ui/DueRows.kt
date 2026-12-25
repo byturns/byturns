@@ -26,7 +26,9 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleStartEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.byturns.app.R
+import io.github.byturns.app.data.Checklist
 import java.time.LocalDate
 
 /**
@@ -65,23 +67,24 @@ fun SectionHeading(text: String) = Text(
 
 fun LazyListScope.sectionHeading(key: String, @StringRes text: Int) = item(key, "section") { SectionHeading(stringResource(text)) }
 
-fun LazyListScope.overdueRows(rows: List<ItemRow>, model: AppViewModel, nav: Navigator) = items(rows, { it.occurrence!!.id }, { "item" }) { row ->
-    ItemLine(row, stringResource(R.string.overdue_since, shortDate(row.occurrence!!.dueDate)), { model.tick(row) }, { nav.open("editItem/${row.item.id}") }, Modifier.animateItem())
+fun LazyListScope.overdueRows(rows: List<ItemRow>, lists: Map<String, Checklist>, day: LocalDate, model: AppViewModel, nav: Navigator) = items(rows, { it.occurrence!!.id }, { "item" }) { row ->
+    DueLine(row, lists.getValue(row.item.checklistId), day, model, nav, Modifier.animateItem())
 }
 
 /**
  * Each checklist's name, what is due from it, then one line for what is done. A collapsed one is only its name and count.
  *
  * @param section keeps the keys apart, as a checklist can be in several.
+ * @param collapsed whether the checklist with this ID is, in this section.
  */
 fun LazyListScope.dueRows(
-    section: String, groups: List<ListGroup>, day: LocalDate, folding: Folding, collapsed: Set<String>, onCollapse: (String) -> Unit,
+    section: String, groups: List<ListGroup>, day: LocalDate, folding: Folding, collapsed: (String) -> Boolean, onCollapse: (String) -> Unit,
     model: AppViewModel, nav: Navigator,
 ) {
     for (group in groups) {
         val key = "$section/${group.checklist.id}"
         val coming = group.rows.all { it.occurrence == null }
-        val isCollapsed = group.checklist.id in collapsed
+        val isCollapsed = collapsed(group.checklist.id)
         item(key, "header") {
             val progress = when {
                 !coming -> stringResource(R.string.progress, group.done, group.rows.size)
@@ -97,7 +100,7 @@ fun LazyListScope.dueRows(
         }
         if (isCollapsed) continue
         val (folded, shown) = group.rows.partition(folding::isFolded)
-        items(shown, { "$section/${it.item.id}" }, { "item" }) { DueLine(it, group, day, model, nav) }
+        items(shown, { "$section/${it.item.id}" }, { "item" }) { DueLine(it, group.checklist, day, model, nav) }
         if (folded.isEmpty()) continue
         item("$key/done", "done") {
             Text(
@@ -106,19 +109,12 @@ fun LazyListScope.dueRows(
                 style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        if (folding.isOpen(key)) items(folded, { "$section/${it.item.id}" }, { "item" }) { DueLine(it, group, day, model, nav) }
+        if (folding.isOpen(key)) items(folded, { "$section/${it.item.id}" }, { "item" }) { DueLine(it, group.checklist, day, model, nav) }
     }
 }
 
 @Composable
-private fun DueLine(row: ItemRow, group: ListGroup, day: LocalDate, model: AppViewModel, nav: Navigator) {
-    val schedule = row.item.schedule
-    val time = row.occurrence?.dueTime ?: schedule.time
-    val second = when {
-        schedule.anyDay -> schedule.inWords(false)
-        row.occurrence != null && row.occurrence.dueDate < day -> stringResource(R.string.due_since, shortDate(row.occurrence.dueDate))
-        time != null && !(group.checklist.isRoutine && time == group.checklist.schedule.time) -> clock(time)
-        else -> null
-    }
-    ItemLine(row, second, { model.tick(row) }, { nav.open("editItem/${row.item.id}") })
+private fun DueLine(row: ItemRow, list: Checklist, day: LocalDate, model: AppViewModel, nav: Navigator, modifier: Modifier = Modifier) {
+    val details = model.showDetails.collectAsStateWithLifecycle().value == true
+    ItemLine(row, aboutDue(row, list, day, details), { model.tick(row) }, { nav.open("editItem/${row.item.id}") }, modifier)
 }

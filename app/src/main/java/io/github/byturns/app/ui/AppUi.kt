@@ -175,12 +175,12 @@ private fun Tabs(place: String, model: AppViewModel, nav: Navigator, undo: UndoB
     var adding by remember { mutableStateOf(false) }
     Scaffold(
         topBar = { 
-            val more = when (place) {
+            val collapse = when (place) {
                 Navigator.TODAY -> collapseAll(model, AppViewModel.COLLAPSED_TODAY, model.today.collectAsStateWithLifecycle().value?.shownLists, model.collapsedToday)
                 Navigator.WEEK -> collapseAll(model, AppViewModel.COLLAPSED_WEEK, model.week.collectAsStateWithLifecycle().value?.shownLists, model.collapsedWeek)
                 else -> if (lists.orEmpty().size < 2) null else R.string.reorder_lists to { nav.open(Navigator.REORDER_LISTS) }
             }
-            TabBar(tabs.first { it.place == place }.label, model, nav, *listOfNotNull(more).toTypedArray())
+            TabBar(tabs.first { it.place == place }.label, model, nav, *listOfNotNull(collapse, if (place == Navigator.LISTS) null else detailsChoice(model)).toTypedArray())
         },
         bottomBar = {
             NavigationBar {

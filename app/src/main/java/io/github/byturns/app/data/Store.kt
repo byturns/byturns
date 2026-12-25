@@ -19,6 +19,9 @@ class Store(private val db: ByturnsDatabase, private val clock: () -> ZonedDateT
 
     suspend fun mark(occurrenceId: String, outcome: Outcome) = change(occurrenceId) { now, _ -> keeper.mark(occurrenceId, outcome, now) }
 
+    /** Ticks an item before the day it is due. */
+    suspend fun markEarly(itemId: String, due: LocalDate) = change(Occurrence.idFor(itemId, due)) { now, _ -> keeper.markEarly(itemId, due, now) }
+
     suspend fun undo() { changes.undo()?.let { putBack(it.before, instead = it.after) } }
     suspend fun redo() { changes.redo()?.let { putBack(it.after, instead = it.before) } }
 
@@ -81,7 +84,7 @@ class Store(private val db: ByturnsDatabase, private val clock: () -> ZonedDateT
             val before = snapshot(listOfNotNull(marking))
             block(now, keeper.engine().dayOf(now.toLocalDateTime()))
             keeper.bringUpToDate(now)
-            val after = snapshot(before.occurrences.keys)
+            val after = snapshot(before.occurrences.keys + listOfNotNull(marking))
             Change(before.minus(after), after.minus(before))
         }
         if (change.before != change.after) changes.add(change)

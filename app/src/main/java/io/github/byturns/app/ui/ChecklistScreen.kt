@@ -75,6 +75,7 @@ fun ChecklistScreen(id: String, model: AppViewModel, nav: Navigator, undo: UndoB
                     R.string.edit_checklist to { nav.open("editList/$id") },
                     R.string.add_section to { section = Section(checklistId = id, name = "", position = (sections.maxOfOrNull { it.position } ?: -1) + 1, state = unsaved) },
                     R.string.reorder to { reordering = true },
+                    detailsChoice(model),
                 )
             }
         },
@@ -95,6 +96,7 @@ fun ChecklistScreen(id: String, model: AppViewModel, nav: Navigator, undo: UndoB
 
 @Composable
 private fun Items(state: ChecklistState, model: AppViewModel, nav: Navigator, modifier: Modifier, onSection: (Section) -> Unit) {
+    val details = model.showDetails.collectAsStateWithLifecycle().value == true
     LazyColumn(modifier.fillMaxSize(), contentPadding = listPadding) {
         item("progress", "progress") { Progress(state) }
         for ((section, rows) in state.groups) {
@@ -109,26 +111,9 @@ private fun Items(state: ChecklistState, model: AppViewModel, nav: Navigator, mo
                 )
             }
             items(rows, { it.item.id }, { "item" }) { row ->
-                ItemLine(row, checklistLine(row, state), { model.tick(row) }, { nav.open("editItem/${row.item.id}") }, showHistory = true)
+                ItemLine(row, aboutInList(row, state.checklist, state.today, details), { model.tick(row) }, { nav.open("editItem/${row.item.id}") }, showHistory = true)
             }
         }
-    }
-}
-
-@Composable
-private fun checklistLine(row: ItemRow, state: ChecklistState): String? {
-    val schedule = row.item.schedule
-    val follows = state.checklist.isRoutine && schedule.rule == null
-    return when {
-        row.overdue -> stringResource(R.string.overdue_since, shortDate(row.occurrence!!.dueDate))
-        row.occurrence == null -> when {
-            !follows && schedule.pattern(false).repeat == Repeat.ONCE -> schedule.inWords(false)
-            row.nextDue == null -> stringResource(R.string.not_scheduled)
-            follows -> stringResource(R.string.next_due, shortDate(row.nextDue))
-            else -> stringResource(R.string.rule_and_next_due, schedule.inWords(state.checklist.isRoutine), shortDate(row.nextDue))
-        }
-        follows -> schedule.time?.let { clock(it) }
-        else -> schedule.inWords(state.checklist.isRoutine)
     }
 }
 
@@ -178,7 +163,7 @@ private fun Reorder(state: ChecklistState, model: AppViewModel, modifier: Modifi
                     val down = stringResource(R.string.move_down)
                     val row = rows[key(place)] ?: return@ReorderableItem
                     ItemLine(
-                        row, null, {}, {},
+                        row, About(emptyList()), {}, {},
                         Modifier.semantics {
                             customActions = listOf(up to -1, down to 1).map { (label, by) ->
                                 CustomAccessibilityAction(label) { places.indexOf(place).let { move(it, it + by) }.also { if (it) save() } }

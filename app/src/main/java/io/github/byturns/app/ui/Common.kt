@@ -58,6 +58,10 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
@@ -148,36 +152,44 @@ fun GroupHeader(
  */
 @Composable
 fun ItemLine(
-    row: ItemRow, second: String?, onTick: () -> Unit, onOpen: () -> Unit, modifier: Modifier = Modifier,
+    row: ItemRow, about: About, onTick: () -> Unit, onOpen: () -> Unit, modifier: Modifier = Modifier,
     showHistory: Boolean = false, handle: (@Composable () -> Unit)? = null,
 ) {
     var showNote by remember(row.item.id) { mutableStateOf(false) }
     val quiet = MaterialTheme.colorScheme.onSurfaceVariant
     Column(modifier.fillMaxWidth()) {
         Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-            TickBox(row.isDone, enabled = row.occurrence != null && handle == null, label = row.item.text, onTick)
+            TickBox(row.isDone, enabled = row.canTick && handle == null, label = row.item.text, onTick)
             Column(Modifier.weight(1f).clickable(enabled = handle == null, onClick = onOpen).padding(vertical = 6.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
                         row.item.text, Modifier.weight(1f, fill = false), style = MaterialTheme.typography.bodyLarge,
-                        color = if (row.isDone || row.occurrence == null) quiet else MaterialTheme.colorScheme.onSurface,
+                        color = if (row.isDone || !row.canTick) quiet else MaterialTheme.colorScheme.onSurface,
                         textDecoration = if (row.isDone) TextDecoration.LineThrough else null,
                     )
                     if (row.item.isKey) KeyTag()
                 }
-                if (second != null) Text(
-                    second, style = MaterialTheme.typography.bodySmall,
-                    color = if (row.overdue) MaterialTheme.colorScheme.error else quiet,
-                )
+                for (line in about.lines) {
+                    val status = MaterialTheme.colorScheme.error.takeIf { row.overdue } ?: quiet
+                    Text(
+                        buildAnnotatedString {
+                            if (line.status != null) withStyle(SpanStyle(status)) { append(line.status) }
+                            if (line.status != null && line.text != null) append(" · ")
+                            if (line.text != null) append(line.text)
+                        },
+                        style = MaterialTheme.typography.bodySmall, color = quiet,
+                        maxLines = if (line.isNote) 1 else Int.MAX_VALUE, overflow = TextOverflow.Ellipsis,
+                    )
+                }
             }
-            if (row.item.note.isNotEmpty() && handle == null) IconButton({ showNote = !showNote }) {
+            if (row.item.note.isNotEmpty() && !about.wholeNote && handle == null) IconButton({ showNote = !showNote }) {
                 Icon(painterResource(R.drawable.ic_notes), stringResource(if (showNote) R.string.hide_note else R.string.show_note), tint = quiet)
             }
             // Last, so the dots of every row line up.
             if (showHistory && handle == null && row.lastTimes.isNotEmpty()) LastTimes(row.lastTimes)
             handle?.invoke()
         }
-        if (showNote) Text(row.item.note, Modifier.padding(start = 54.dp, end = 18.dp, bottom = 10.dp), style = MaterialTheme.typography.bodyMedium, color = quiet)
+        if (showNote && !about.wholeNote) Text(row.item.note, Modifier.padding(start = 54.dp, end = 18.dp, bottom = 10.dp), style = MaterialTheme.typography.bodyMedium, color = quiet)
         HorizontalDivider(Modifier.padding(horizontal = sideMargin), color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
     }
 }
@@ -240,7 +252,7 @@ private fun TickBox(done: Boolean, enabled: Boolean, label: String, onTick: () -
 
 /** Ticks or unticks a row. */
 fun AppViewModel.tick(row: ItemRow) {
-    val occurrence = row.occurrence ?: return
+    val occurrence = row.occurrence ?: return row.earlyDue?.let { due -> launch { store.markEarly(row.item.id, due) } } ?: Unit
     launch { store.mark(occurrence.id, if (row.isDone) Outcome.OPEN else Outcome.DONE) }
 }
 

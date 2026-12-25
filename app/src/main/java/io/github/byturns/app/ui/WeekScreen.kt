@@ -25,7 +25,8 @@ import java.util.Locale
 fun WeekScreen(model: AppViewModel, nav: Navigator, modifier: Modifier) {
     val state = model.week.collectAsStateWithLifecycle().value ?: return
     val collapsed = model.collapsedWeek.collectAsStateWithLifecycle().value ?: return
-    val onCollapse = { id: String -> model.toggleCollapsed(AppViewModel.COLLAPSED_WEEK, setOf(id)) }
+    fun isCollapsed(day: LocalDate?) = { id: String -> weekKey(day, id) in collapsed }
+    fun onCollapse(day: LocalDate?) = { id: String -> model.toggleCollapsed(AppViewModel.COLLAPSED_WEEK, setOf(weekKey(day, id))) }
     if (!state.hasLists) return EmptyScreen(R.string.lists_empty, R.string.new_checklist, modifier) { nav.open("editList") }
     if (state.isEmpty) return EmptyScreen(R.string.week_empty, R.string.see_lists, modifier) { nav.tab(Navigator.LISTS) }
 
@@ -34,12 +35,12 @@ fun WeekScreen(model: AppViewModel, nav: Navigator, modifier: Modifier) {
         item("dates", "dates") {
             Text(dates(state.start, state.end), Modifier.padding(horizontal = sideMargin + 6.dp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        overdueRows(state.overdue, model, nav)
+        overdueRows(state.overdue, state.lists, state.today, model, nav)
         if (state.stillOpen.isNotEmpty()) sectionHeading("any", R.string.any_day)
-        dueRows("any", state.stillOpen, state.today, folding, collapsed, onCollapse, model, nav)
+        dueRows("any", state.stillOpen, state.today, folding, isCollapsed(null), onCollapse(null), model, nav)
         for ((day, groups) in state.days) {
             item("day/$day", "section") { SectionHeading(if (day == state.today) stringResource(R.string.date_today, shortDate(day)) else shortDate(day)) }
-            dueRows("day/$day", groups, day, folding, collapsed, onCollapse, model, nav)
+            dueRows("day/$day", groups, day, folding, isCollapsed(day), onCollapse(day), model, nav)
         }
         if (state.everyDay.isNotEmpty()) sectionHeading("every", R.string.repeat_daily)
         items(state.everyDay, { "every/${it.first.id}" }, { "header" }) { (list, count) ->

@@ -37,8 +37,11 @@ data class ItemRow(
     val overdue: Boolean = false,
     val nextDue: LocalDate? = null,
     val lastTimes: List<Outcome> = emptyList(),
+    /** Not due yet, but can be ticked already: the day it is due. */
+    val earlyDue: LocalDate? = null,
 ) {
     val isDone get() = occurrence?.outcome == Outcome.DONE
+    val canTick get() = occurrence != null || earlyDue != null
 }
 
 data class SectionGroup(val section: Section?, val rows: List<ItemRow>)
@@ -72,9 +75,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** Worked out only while This week is on screen. */
     val week: StateFlow<WeekState?> = day.filterNotNull().flatMapLatest { day ->
         combine(store.lists.watchChecklists(), store.lists.watchItems(), store.history.watchToday(day.today, day.engine.dayStart(day.today))) { lists, items, rows ->
-            weekState(day, lists, items, todayState(day, lists, items, rows))
+            weekState(day, lists, items, rows, todayState(day, lists, items, rows))
         }
     }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(), null)
+
+    /** Whether every item shows all it has: for reviewing. The same on every screen. */
+    val showDetails = store.lists.watchSettings().map { all -> all.any { it.name == SHOW_DETAILS && it.value == "true" } }.shared()
+
+    fun toggleDetails() = launch { store.changeSetting(SHOW_DETAILS) { if (it == "true") "false" else "true" } }
 
     val collapsedToday = collapsed(COLLAPSED_TODAY)
     val collapsedWeek = collapsed(COLLAPSED_WEEK)
@@ -83,7 +91,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         store.lists.watchSettings().map { all -> all.find { it.name == setting }?.value.asCollapsed() }.shared()
 
     /** @param setting [COLLAPSED_TODAY] or [COLLAPSED_WEEK]. */
-    fun toggleCollapsed(setting: String, lists: Set<String>) = launch { store.changeSetting(setting) { it.toggled(lists) } }
+    fun toggleCollapsed(setting: String, lists: Set<String>) = launch {
+        val today = day.value?.today ?: return@launch
+        store.changeSetting(setting) { saved -> saved.toggled(lists).let { if (setting == COLLAPSED_WEEK) it.withoutPastDays(today) else it } }
+    }
 
     /** Runs while the app is on screen. Starts again when the user changes when a day or week starts. */
     suspend fun keepUpToDate() = store.lists.watchSettings()
@@ -118,28 +129,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch { block() }
     }
 
-    private fun checklistState(day: Day, list: Checklist, sections: List<Section>, items: List<Item>, recent: List<Occurrence>): ChecklistState {
-        val history = recent.groupBy { it.itemId }
-        val rows = items.map { item ->
-            val its = history[item.id].orEmpty()
-            val current = its.firstOrNull { it.outcome == Outcome.OPEN } ?: its.lastOrNull { it.periodEnd > day.now }
-            ItemRow(
-                item, current, current != null && day.engine.isOverdue(item, current, day.now),
-                nextDue = if (current == null) day.engine.nextDue(item, list, day.today) else null,
-                lastTimes = its.map { it.outcome }.filter { it != Outcome.OPEN }.takeLast(7),
-            )
-        }
-        val known = sections.map { it.id }.toSet()
-        val groups = listOf(SectionGroup(null, rows.filter { it.item.sectionId !in known })) +
-            sections.map { section -> SectionGroup(section, rows.filter { it.item.sectionId == section.id }) }
-        return ChecklistState(list, day.today, groups)
-    }
-
     private fun <T> Flow<T>.shared(): StateFlow<T?> = stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     companion object {
         const val DARK_MODE = "dark_mode"
         const val WALLPAPER_COLOURS = "wallpaper_colours"
+        const val SHOW_DETAILS = "show_details"
         const val COLLAPSED_TODAY = "collapsed_today"
         const val COLLAPSED_WEEK = "collapsed_week"
     }

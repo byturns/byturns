@@ -121,8 +121,8 @@ interface OccurrenceDao {
     @Query("SELECT * FROM occurrences WHERE deleted_at IS NULL AND outcome IN ('OPEN', 'PAUSED') ORDER BY due_date")
     suspend fun unsettled(): List<Occurrence>
 
-    /** Everything Today can show: what is open, what was due today, and what was done today. */
-    @Query("SELECT * FROM occurrences WHERE deleted_at IS NULL AND (outcome = 'OPEN' OR due_date = :today OR done_at >= :dayStart) ORDER BY due_date")
+    /** Everything Today and This week can show: what is open, due today, done today, or done ahead of its day. */
+    @Query("SELECT * FROM occurrences WHERE deleted_at IS NULL AND (outcome = 'OPEN' OR due_date >= :today OR done_at >= :dayStart) ORDER BY due_date")
     fun watchToday(today: LocalDate, dayStart: LocalDateTime): Flow<List<Occurrence>>
 
     /** The latest 8 of each item in a checklist: the one now due, and the 7 before it. */
@@ -144,11 +144,15 @@ interface OccurrenceDao {
     )
     suspend fun takeBackOpen(itemId: String, keepUntilDone: Boolean, today: LocalDate, localNow: LocalDateTime, now: Instant)
 
-    @Query("SELECT item_id, MAX(due_date) AS due_date FROM occurrences WHERE deleted_at IS NULL GROUP BY item_id")
-    suspend fun latestDueDates(): List<LatestDueDate>
+    /** How far each item is filled in. One done early says nothing about the days before it, so it doesn't count. */
+    @Query("SELECT item_id, MAX(due_date) AS due_date FROM occurrences WHERE deleted_at IS NULL AND (done_at IS NULL OR done_at >= due_date) GROUP BY item_id")
+    suspend fun latestDueDates(): List<ItemDueDate>
+
+    @Query("SELECT item_id, due_date FROM occurrences WHERE deleted_at IS NULL AND done_at < due_date")
+    suspend fun doneEarly(): List<ItemDueDate>
 }
 
-data class LatestDueDate(
+data class ItemDueDate(
     @ColumnInfo(name = "item_id") val itemId: String,
     @ColumnInfo(name = "due_date") val dueDate: LocalDate,
 )
