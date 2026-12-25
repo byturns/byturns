@@ -1,18 +1,21 @@
 package io.github.byturns.app.ui
 
-import io.github.byturns.app.data.HistoryKeeper
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.collectLatest
 import android.app.Application
+import android.content.Context
+import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.byturns.app.ByturnsApp
+import io.github.byturns.app.R
 import io.github.byturns.app.data.Checklist
 import io.github.byturns.app.data.ChecklistKind
+import io.github.byturns.app.data.HistoryKeeper
 import io.github.byturns.app.data.Item
 import io.github.byturns.app.data.Occurrence
 import io.github.byturns.app.data.Outcome
 import io.github.byturns.app.data.Section
+import io.github.byturns.app.text.ListContents
+import io.github.byturns.app.text.TextFormat
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
@@ -20,7 +23,9 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOn
@@ -68,6 +73,21 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     val checklists: StateFlow<List<Checklist>?> = store.lists.watchChecklists().shared()
     val items: StateFlow<List<Item>?> = store.lists.watchItems().shared()
+
+    val everySection: StateFlow<List<Section>?> = store.lists.watchEverySection().shared()
+
+    /** Text from another app, a file or a paste, until the screen that previews it has opened. */
+    val incoming = MutableStateFlow<Incoming?>(null)
+
+    suspend fun readText(file: Uri) = readText(getApplication<Application>().contentResolver, file)
+
+    /** The lists as text, without their history. */
+    fun share(context: Context, lists: List<Checklist>) = launch {
+        val now = day.value ?: return@launch
+        val items = store.lists.items()
+        val contents = lists.map { list -> ListContents(list, store.lists.sections(list.id), items.filter { it.checklistId == list.id }) }
+        shareText(context, TextFormat.write(contents, context.getString(R.string.text_comment), now.today, now.engine))
+    }
 
     val today: StateFlow<TodayState?> = day.filterNotNull().flatMapLatest { day ->
         combine(store.lists.watchChecklists(), store.lists.watchItems(), store.history.watchToday(day.today, day.engine.dayStart(day.today))) { lists, items, rows ->

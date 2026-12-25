@@ -63,6 +63,8 @@ class Navigator(start: List<String>) {
     val stack = start.toMutableStateList()
     val current get() = stack.last()
     fun open(place: String) { if (current.substringBefore('#') != place) stack.add("$place#${UUID.randomUUID()}") }
+    /** For something new to show in a screen that may be open already. */
+    fun openAgain(place: String) { stack.add("$place#${UUID.randomUUID()}") }
     fun back() { if (stack.size > 1) stack.removeAt(stack.lastIndex) }
     /** Coming back here starts afresh, from what is saved. */
     fun renew() { stack[stack.lastIndex] = "${current.substringBefore('#')}#${UUID.randomUUID()}" }
@@ -131,6 +133,11 @@ fun AppUi(model: AppViewModel) {
         val undo = rememberUndoBar()
         val saved = rememberSaveableStateHolder()
         BackHandler(nav.stack.size > 1) { nav.back() }
+        val incoming = model.incoming.collectAsStateWithLifecycle().value
+        LaunchedEffect(incoming) {
+            // A paste into a new item opens its own preview, which has taken the text by now.
+            if (model.incoming.value != null) nav.openAgain("addText/")
+        }
         // Forget what was typed in a screen once it is closed.
         val visited = remember { mutableSetOf<String>() }
         LaunchedEffect(nav.stack.toList()) {
@@ -148,6 +155,7 @@ fun AppUi(model: AppViewModel) {
                     "editItem" -> EditItemScreen(id, null, model, nav, undo)
                     "history" -> HistoryScreen(id, model, nav)
                     "newItem" -> EditItemScreen(null, id.ifEmpty { null }, model, nav, undo)
+                    "addText" -> AddTextScreen(id, model, nav)
                     Navigator.REORDER_LISTS -> ReorderListsScreen(model, nav)
                     Navigator.BACKUPS -> BackupScreen(model, nav)
                     Navigator.SETTINGS -> SettingsScreen(look, model, nav)
@@ -178,6 +186,7 @@ private fun collapseAll(model: AppViewModel, setting: String, shown: Set<String>
 private fun Tabs(place: String, model: AppViewModel, nav: Navigator, undo: UndoBar) {
     val lists by model.checklists.collectAsStateWithLifecycle()
     var adding by remember { mutableStateOf(false) }
+    val context = LocalContext.current
     Scaffold(
         topBar = { 
             val collapse = when (place) {
@@ -185,7 +194,8 @@ private fun Tabs(place: String, model: AppViewModel, nav: Navigator, undo: UndoB
                 Navigator.WEEK -> collapseAll(model, AppViewModel.COLLAPSED_WEEK, model.week.collectAsStateWithLifecycle().value?.shownLists, model.collapsedWeek)
                 else -> if (lists.orEmpty().size < 2) null else R.string.reorder_lists to { nav.open(Navigator.REORDER_LISTS) }
             }
-            TabBar(tabs.first { it.place == place }.label, model, nav, *listOfNotNull(collapse, if (place == Navigator.LISTS) null else detailsChoice(model)).toTypedArray())
+            val share = if (place != Navigator.LISTS || lists.isNullOrEmpty()) null else R.string.share_lists to { model.share(context, lists.orEmpty()) }
+            TabBar(tabs.first { it.place == place }.label, model, nav, *listOfNotNull(collapse, share, if (place == Navigator.LISTS) null else detailsChoice(model)).toTypedArray())
         },
         bottomBar = {
             NavigationBar {
@@ -198,7 +208,7 @@ private fun Tabs(place: String, model: AppViewModel, nav: Navigator, undo: UndoB
             }
         },
         floatingActionButton = {
-            FloatingActionButton({ if (lists.isNullOrEmpty()) nav.open("editList") else adding = true }) {
+            FloatingActionButton({ adding = true }) {
                 Icon(painterResource(R.drawable.ic_add), stringResource(R.string.add))
             }
         },
@@ -211,7 +221,8 @@ private fun Tabs(place: String, model: AppViewModel, nav: Navigator, undo: UndoB
         }
     }
     if (adding) ModalBottomSheet({ adding = false }) {
-        SheetRow(R.string.new_item) { adding = false; nav.open("newItem") }
+        if (!lists.isNullOrEmpty()) SheetRow(R.string.new_item) { adding = false; nav.open("newItem") }
+        SheetRow(R.string.paste_list) { adding = false; nav.open("addText/") }
         SheetRow(R.string.new_checklist) { adding = false; nav.open("editList") }
     }
 }
