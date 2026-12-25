@@ -200,9 +200,7 @@
     <string name="colour_yellow">Yellow</string>
     <string name="colour_green">Green</string>
     <string name="colour_teal">Teal</string>
-    <string name="colour_sky">Sky</string>
     <string name="colour_blue">Blue</string>
-    <string name="colour_lavender">Lavender</string>
     <string name="colour_mauve">Mauve</string>
     <string name="colour_pink">Pink</string>
 </resources>

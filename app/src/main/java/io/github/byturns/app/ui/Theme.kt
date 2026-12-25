@@ -42,16 +42,14 @@ private val tealDark = darkColorScheme(
     error = Color(0xfffa746f), inverseSurface = Color(0xffdce8e8), inverseOnSurface = Color(0xff0a0f0f), inversePrimary = Color(0xff1a696d),
 )
 
-/** Based on Catppuccin (MIT licence): Latte in light mode, some darkened to be seen on white, and Mocha in dark. */
+/** Based on Catppuccin (MIT licence): Latte in light mode, some darkened to be seen on white, and Mocha in dark, with green and teal moved apart. */
 enum class ListColour(private val light: Long, private val dark: Long, @param:StringRes val label: Int) {
     RED(0xffd20f39, 0xfff38ba8, R.string.colour_red),
     PEACH(0xffe65b08, 0xfffab387, R.string.colour_peach),
     YELLOW(0xffbd7818, 0xfff9e2af, R.string.colour_yellow),
-    GREEN(0xff3e9b29, 0xffa6e3a1, R.string.colour_green),
-    TEAL(0xff179299, 0xff94e2d5, R.string.colour_teal),
-    SKY(0xff0091c9, 0xff89dceb, R.string.colour_sky),
+    GREEN(0xff3e9b29, 0xff8fd97f, R.string.colour_green),
+    TEAL(0xff179299, 0xff6fd3d6, R.string.colour_teal),
     BLUE(0xff1e66f5, 0xff89b4fa, R.string.colour_blue),
-    LAVENDER(0xff6a7eed, 0xffb4befe, R.string.colour_lavender),
     MAUVE(0xff8839ef, 0xffcba6f7, R.string.colour_mauve),
     PINK(0xffc662ac, 0xfff5c2e7, R.string.colour_pink);
 
@@ -59,7 +57,8 @@ enum class ListColour(private val light: Long, private val dark: Long, @param:St
     val color: Color @Composable get() = Color(if (LocalDark.current) dark else light)
 
     companion object {
-        fun of(id: String) = entries.find { it.id == id } ?: TEAL
+        /** Sky and lavender were dropped for being too close to teal and blue. Lists that had them keep the nearest. */
+        fun of(id: String) = entries.find { it.id == id } ?: if (id == "lavender") BLUE else TEAL
     }
 }
 

@@ -225,12 +225,12 @@ fun EditChecklistScreen(id: String, model: AppViewModel, nav: Navigator, undo: U
             TimeField(schedule)
         }
         FieldLabel(R.string.colour)
-        FlowRow {
+        FlowRow(maxItemsInEachRow = 4) {
             for (choice in ListColour.entries) {
                 val label = stringResource(choice.label)
                 Box(
-                    Modifier.size(48.dp).selectable(choice.id == colour, role = Role.RadioButton) { colour = choice.id }.semantics { contentDescription = label }
-                        .then(if (choice.id == colour) Modifier.padding(4.dp).border(2.dp, MaterialTheme.colorScheme.onSurface, CircleShape) else Modifier),
+                    Modifier.size(48.dp).selectable(choice == ListColour.of(colour), role = Role.RadioButton) { colour = choice.id }.semantics { contentDescription = label }
+                        .then(if (choice == ListColour.of(colour)) Modifier.padding(4.dp).border(2.dp, MaterialTheme.colorScheme.onSurface, CircleShape) else Modifier),
                     Alignment.Center,
                 ) { ColourDot(choice.color, 26) }
             }
