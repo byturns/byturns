@@ -70,6 +70,8 @@ import io.github.byturns.app.data.Checklist
 import io.github.byturns.app.data.ChecklistKind
 import io.github.byturns.app.data.HistoryKeeper
 import io.github.byturns.app.data.Item
+import io.github.byturns.app.data.Reminder
+import io.github.byturns.app.data.isSet
 import io.github.byturns.app.data.Schedule
 import io.github.byturns.app.data.newId
 import java.time.DayOfWeek
@@ -79,6 +81,11 @@ import java.time.MonthDay
 import java.time.format.TextStyle
 
 /** The parts of a schedule being edited, in a form that survives the phone being turned. */
+private val ReminderSaver = listSaver<Reminder, String>(
+    { listOf(it.minutesBefore?.toString().orEmpty(), it.daysBefore?.toString().orEmpty(), it.time?.toString().orEmpty()) },
+    { (minutes, days, time) -> Reminder(minutes.toIntOrNull(), days.toIntOrNull(), time.ifEmpty { null }?.let(LocalTime::parse)) },
+)
+
 internal class ScheduleForm(pattern: Pattern, start: LocalDate?, time: LocalTime?) {
     constructor(schedule: Schedule, inRoutine: Boolean) : this(schedule.pattern(inRoutine), schedule.start, schedule.time)
 
@@ -143,6 +150,7 @@ fun EditItemScreen(itemId: String?, listId: String?, model: AppViewModel, nav: N
     var note by rememberSaveable { mutableStateOf(old?.note.orEmpty()) }
     var isKey by rememberSaveable { mutableStateOf(old?.isKey ?: false) }
     var keep by rememberSaveable { mutableStateOf(old?.keepUntilDone ?: false) }
+    var reminder by rememberSaveable(stateSaver = ReminderSaver) { mutableStateOf(old?.reminder ?: Reminder()) }
     val schedule = rememberSaveable(list.isRoutine, saver = ScheduleForm.Saver) {
         ScheduleForm(old?.schedule ?: if (list.isRoutine) Schedule() else Schedule("FREQ=DAILY"), list.isRoutine)
     }
@@ -154,8 +162,9 @@ fun EditItemScreen(itemId: String?, listId: String?, model: AppViewModel, nav: N
         val base = old ?: Item(newItemId, list.id, text = "", position = 0, state = unsaved)
         val item = base.copy(
             checklistId = list.id, sectionId = sectionId?.takeIf { id -> sections?.any { it.id == id } != false }, text = text.trim().ifEmpty { base.text }, note = note.trim(),
-            isKey = isKey, keepUntilDone = keep, schedule = schedule.applyTo(base.schedule, list.isRoutine, today),
+            isKey = isKey, keepUntilDone = keep, schedule = schedule.applyTo(base.schedule, list.isRoutine, today), reminder = reminder,
         )
+        if (reminder.isSet && reminder != base.reminder) model.reminderQuestion.value = ReminderQuestion.NOTIFICATIONS
         model.launch { model.store.saveItem(item) }
     }
 
@@ -176,6 +185,8 @@ fun EditItemScreen(itemId: String?, listId: String?, model: AppViewModel, nav: N
         }
         RepeatFields(schedule, schedule.applyTo(old?.schedule ?: Schedule(), list.isRoutine, today), list.isRoutine, state) { keep = true }
         TimeField(schedule)
+        // A routine's own time counts for the items that follow it.
+        ReminderField(reminder, schedule.time != null || (list.isRoutine && schedule.pattern.repeat == Repeat.WITH_ROUTINE && list.schedule.time != null)) { reminder = it }
         if (old != null) Column(Modifier.fillMaxWidth().clickable(role = Role.Button) { save(); nav.renew(); nav.open("history/${old.id}") }.padding(vertical = 12.dp)) {
             Text(stringResource(R.string.history), style = MaterialTheme.typography.bodyLarge)
             Text(stringResource(R.string.history_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -261,6 +272,8 @@ fun SettingsScreen(look: Look, model: AppViewModel, nav: Navigator) = Scaffold(t
         if (android.os.Build.VERSION.SDK_INT >= 31) {
             SwitchRow(R.string.wallpaper_colours, R.string.wallpaper_colours_note, look.wallpaperColours) { save(AppViewModel.WALLPAPER_COLOURS, it.toString()) }
         }
+        val reminders = allowedNow(model)
+        ValueRow(R.string.reminders, stringResource(if (!reminders.notifications) R.string.notifications_off else if (reminders.all) R.string.reminders_ok else R.string.reminders_may_be_late)) { nav.open(Navigator.REMINDERS) }
         FieldLabel(R.string.your_data)
         val backups by model.backups.state.collectAsStateWithLifecycle()
         ValueRow(R.string.backups, stringResource(if (backups.failed) R.string.backup_failed else if (backups.folder == null) R.string.backups_off else R.string.backups_note)) { nav.open(Navigator.BACKUPS) }
@@ -484,7 +497,7 @@ private fun TimeField(form: ScheduleForm) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun ClockDialog(@StringRes title: Int, time: LocalTime, onClose: () -> Unit, onClear: (() -> Unit)? = null, onSave: (LocalTime) -> Unit) {
+internal fun ClockDialog(@StringRes title: Int, time: LocalTime, onClose: () -> Unit, onClear: (() -> Unit)? = null, onSave: (LocalTime) -> Unit) {
     val picker = rememberTimePickerState(time.hour, time.minute)
     AlertDialog(
         onClose,

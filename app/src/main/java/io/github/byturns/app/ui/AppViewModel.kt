@@ -64,6 +64,13 @@ data class ChecklistState(val checklist: Checklist, val today: LocalDate, val gr
 class AppViewModel(app: Application) : AndroidViewModel(app) {
     val store = (app as ByturnsApp).store
     val backups = (app as ByturnsApp).backups
+    val reminders = (app as ByturnsApp).reminders
+
+    /** The question about reminders now on screen. */
+    val reminderQuestion = MutableStateFlow<ReminderQuestion?>(null)
+
+    /** The checklist of a reminder that was tapped, until it is on screen. */
+    val openList = MutableStateFlow<String?>(null)
     private val day = MutableStateFlow<Day?>(null)
 
     val look: StateFlow<Look?> = store.lists.watchSettings().map { settings ->

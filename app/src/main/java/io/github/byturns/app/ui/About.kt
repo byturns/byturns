@@ -8,6 +8,8 @@ import io.github.byturns.app.R
 import io.github.byturns.app.data.Checklist
 import io.github.byturns.app.data.Item
 import io.github.byturns.app.data.Outcome
+import io.github.byturns.app.data.isSet
+import io.github.byturns.app.data.timeIn
 import java.time.LocalDate
 
 /** One small line under an item's name. @property status when it is or was due, red if overdue. @property isNote only the start of the note, kept to one line. */
@@ -72,6 +74,7 @@ private fun everything(row: ItemRow, list: Checklist, status: String?) = About(
         status?.let { AboutLine(status = it) },
         row.item.note.trim().takeIf { it.isNotEmpty() }?.let { AboutLine(text = it) },
         AboutLine(text = row.item.schedule.inWords(list.isRoutine)),
+        if (row.item.reminder.isSet) AboutLine(text = stringResource(R.string.reminder_line, row.item.reminder.inWords(row.item.timeIn(list) != null))) else null,
     ),
     wholeNote = true,
 )

@@ -11,7 +11,7 @@ Pack a bag every weekday
 > Laptop and charger
 
 # Chores
-Bins out every tue !keep
+Bins out every tue !keep !remind-1d-19:00
 Clean the fridge every 1st sat 10:00 #kitchen
 Water the plants every 3 days
 ```
@@ -73,6 +73,10 @@ An item with no repeat follows its routine. In a recurring list it is a one-off:
 |---|---|
 | `!key` | A key item, which stands out |
 | `!keep` | Keep until done: it stays as overdue until you tick it |
+| `!remind` | Remind at the item's time |
+| `!remind-30m` or `!remind-1h` | Remind 30 minutes or 1 hour before its time, up to a day |
+| `!remind-08:00` | Remind on the day at 08:00 |
+| `!remind-1d-19:00` | Remind the day before at 19:00, up to 30 days before |
 | `#tag` | A tag. The app keeps it, but doesn't show tags yet |
 
 ### Names that look like repeats

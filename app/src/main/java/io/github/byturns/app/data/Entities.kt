@@ -111,6 +111,24 @@ data class RotationEntry(
     @Embedded val state: RowState,
 )
 
+/**
+ * When to remind: some minutes before the item's time, or at a time of its own on the day or some days before it.
+ * With nothing set, there is no reminder.
+ *
+ * @property minutesBefore 0 is at the item's time.
+ * @property time goes with [daysBefore], where 0 is the day itself.
+ */
+data class Reminder(
+    @ColumnInfo(name = "reminder_minutes_before") val minutesBefore: Int? = null,
+    @ColumnInfo(name = "reminder_days_before") val daysBefore: Int? = null,
+    @ColumnInfo(name = "reminder_time") val time: LocalTime? = null,
+)
+
+val Reminder.isSet get() = minutesBefore != null || time != null
+
+/** The item's own time, or its routine's if it follows it. */
+fun Item.timeIn(list: Checklist): LocalTime? = schedule.time ?: list.schedule.time.takeIf { list.kind == ChecklistKind.ROUTINE && schedule.rule == null }
+
 @Entity(
     tableName = "items",
     foreignKeys = [
@@ -129,8 +147,7 @@ data class Item(
     val note: String = "",
     val position: Int,
     @Embedded val schedule: Schedule = Schedule(),
-    /** Minutes before the item's time. 0 is at the time; null is no reminder. */
-    @ColumnInfo(name = "reminder_minutes_before") val reminderMinutesBefore: Int? = null,
+    @Embedded val reminder: Reminder = Reminder(),
     @ColumnInfo(name = "is_key") val isKey: Boolean = false,
     @ColumnInfo(name = "keep_until_done") val keepUntilDone: Boolean = false,
     /** An item opens a procedure or a rotation, never both. */

@@ -124,6 +124,10 @@ interface OccurrenceDao {
     @Query("SELECT * FROM occurrences WHERE deleted_at IS NULL AND outcome IN ('OPEN', 'PAUSED') ORDER BY due_date")
     suspend fun unsettled(): List<Occurrence>
 
+    /** Changes with every change to the history. */
+    @Query("SELECT MAX(changed_at) FROM occurrences")
+    fun watchLastChange(): Flow<Instant?>
+
     /** Everything Today and This week can show: what is open, due today, done today, or done ahead of its day. */
     @Query("SELECT * FROM occurrences WHERE deleted_at IS NULL AND (outcome = 'OPEN' OR due_date >= :today OR done_at >= :dayStart) ORDER BY due_date")
     fun watchToday(today: LocalDate, dayStart: LocalDateTime): Flow<List<Occurrence>>
