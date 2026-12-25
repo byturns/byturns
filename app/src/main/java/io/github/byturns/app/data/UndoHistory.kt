@@ -42,5 +42,8 @@ class UndoHistory(private val limit: Int = 100) {
     fun undo(): Change? = done.removeLastOrNull()?.also { undone.addLast(it); publish() }
     fun redo(): Change? = undone.removeLastOrNull()?.also { done.addLast(it); publish() }
 
+    /** After a restore, as the rows it knew are gone. */
+    fun clear() { done.clear(); undone.clear(); publish() }
+
     private fun publish() { _state.value = UndoState(done.isNotEmpty(), undone.isNotEmpty(), _state.value.version + 1) }
 }

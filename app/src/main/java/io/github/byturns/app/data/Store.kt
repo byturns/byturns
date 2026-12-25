@@ -1,6 +1,8 @@
 package io.github.byturns.app.data
 
 import androidx.room.withTransaction
+import io.github.byturns.app.backup.Backup
+import io.github.byturns.app.backup.BackupFile
 import java.time.LocalDate
 import java.time.ZonedDateTime
 
@@ -16,6 +18,12 @@ class Store(private val db: ByturnsDatabase, private val clock: () -> ZonedDateT
     fun now(): ZonedDateTime = clock()
 
     suspend fun bringUpToDate() = keeper.bringUpToDate(now())
+
+    suspend fun replaceWith(backup: Backup) {
+        BackupFile.restore(db, backup)
+        changes.clear()
+        bringUpToDate()
+    }
 
     suspend fun mark(occurrenceId: String, outcome: Outcome) = change(occurrenceId) { now, _ -> keeper.mark(occurrenceId, outcome, now) }
 

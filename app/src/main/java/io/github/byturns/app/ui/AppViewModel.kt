@@ -58,6 +58,7 @@ data class ChecklistState(val checklist: Checklist, val today: LocalDate, val gr
 @OptIn(ExperimentalCoroutinesApi::class)
 class AppViewModel(app: Application) : AndroidViewModel(app) {
     val store = (app as ByturnsApp).store
+    val backups = (app as ByturnsApp).backups
     private val day = MutableStateFlow<Day?>(null)
 
     val look: StateFlow<Look?> = store.lists.watchSettings().map { settings ->

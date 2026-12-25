@@ -25,6 +25,55 @@
     <string name="any_day">Any day</string>
     <string name="collapse_all">Collapse all lists</string>
     <string name="expand_all">Expand all lists</string>
+    <!-- Backups -->
+    <string name="your_data">Your data</string>
+    <string name="backups">Backups</string>
+    <string name="backups_note">Automatic backup, sending and restoring</string>
+    <string name="backups_off">Automatic backup is off</string>
+    <string name="automatic_backup">Automatic backup</string>
+    <string name="backup_folder">Folder</string>
+    <string name="backup_no_folder">Choose one to start</string>
+    <string name="backup_how_often">How often</string>
+    <string name="every_day">Every day</string>
+    <string name="every_week">Every week</string>
+    <!-- "Every day. Keeps the last 14 files" -->
+    <string name="backup_keeps">%1$s. Keeps the last %2$d files</string>
+    <string name="back_up_now">Back up now</string>
+    <string name="last_backup">Last backup: %1$s</string>
+    <string name="no_backup_yet">No backup yet</string>
+    <!-- "Fri 25 Dec at 15:40" -->
+    <string name="day_at_time">%1$s at %2$s</string>
+    <string name="backed_up">Backed up</string>
+    <string name="backup_failed">The last backup failed. Try again, or choose the folder again.</string>
+    <string name="backup_failing">Backup isn\'t working. Tap to fix it.</string>
+    <string name="files">Files</string>
+    <string name="send_backup">Send a backup</string>
+    <string name="send_backup_note">Everything in one file, through the Share menu</string>
+    <string name="save_csv">Save history as a table (CSV)</string>
+    <string name="save_csv_note">For a spreadsheet or R. It can\'t be restored</string>
+    <string name="csv_saved">History saved</string>
+    <string name="restore_backup">Restore a backup</string>
+    <string name="restore_backup_note">Replaces everything in the app</string>
+    <string name="restore_question">Restore this backup?</string>
+    <!-- "Saved Fri 25 Dec at 15:40: 6 lists, 48 items, 1,204 days of history. ..." -->
+    <string name="restore_about">Saved %1$s: %2$s, %3$s and %4$s.\n\nIt replaces everything now in the app. You can undo it afterwards on this page.</string>
+    <string name="restore">Restore</string>
+    <string name="restored">Backup restored</string>
+    <string name="undo_restore">Undo the last restore</string>
+    <string name="undo_restore_note">Goes back to how things were just before it</string>
+    <string name="restore_undone">Restore undone</string>
+    <string name="not_a_backup">That file isn\'t a Byturns backup, or part of it is missing</string>
+    <string name="backup_too_new">That backup is from a newer version of Byturns. Update the app first</string>
+    <string name="file_unreadable">That file can\'t be read</string>
+    <string name="file_unwritable">The file can\'t be saved there</string>
+    <plurals name="list_count">
+        <item quantity="one">%d list</item>
+        <item quantity="other">%d lists</item>
+    </plurals>
+    <plurals name="history_count">
+        <item quantity="one">%d entry of history</item>
+        <item quantity="other">%d entries of history</item>
+    </plurals>
     <!-- An item's history -->
     <string name="history">History</string>
     <string name="history_note">See and correct past days</string>
