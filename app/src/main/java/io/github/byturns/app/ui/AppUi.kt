@@ -64,6 +64,8 @@ class Navigator(start: List<String>) {
     val current get() = stack.last()
     fun open(place: String) { if (current.substringBefore('#') != place) stack.add("$place#${UUID.randomUUID()}") }
     fun back() { if (stack.size > 1) stack.removeAt(stack.lastIndex) }
+    /** Coming back here starts afresh, from what is saved. */
+    fun renew() { stack[stack.lastIndex] = "${current.substringBefore('#')}#${UUID.randomUUID()}" }
     fun tab(place: String) { stack.clear(); stack.add(TODAY); if (place != TODAY) stack.add(place) }
 
     companion object {
