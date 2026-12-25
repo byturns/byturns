@@ -112,7 +112,7 @@ private fun Items(state: ChecklistState, model: AppViewModel, nav: Navigator, mo
                 )
             }
             items(rows, { it.item.id }, { "item" }) { row ->
-                ItemLine(row, aboutInList(row, state.checklist, state.today, details), { model.tick(row) }, { nav.open("editItem/${row.item.id}") }, onHistory = { nav.open("history/${row.item.id}") })
+                ItemLine(row, aboutInList(row, state.checklist, state.today, details), { model.tick(row) }, { nav.open("editItem/${row.item.id}") }, onSkip = { model.skip(row) }, onHistory = { nav.open("history/${row.item.id}") })
             }
         }
     }

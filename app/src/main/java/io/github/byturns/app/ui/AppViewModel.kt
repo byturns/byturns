@@ -42,6 +42,8 @@ data class ItemRow(
 ) {
     val isDone get() = occurrence?.outcome == Outcome.DONE
     val canTick get() = occurrence != null || earlyDue != null
+    val isSkipped get() = occurrence?.outcome == Outcome.SKIPPED
+    val canSkip get() = occurrence?.outcome == Outcome.OPEN || isSkipped
 }
 
 data class SectionGroup(val section: Section?, val rows: List<ItemRow>)

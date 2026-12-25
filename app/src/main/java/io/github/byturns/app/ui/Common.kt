@@ -8,6 +8,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -154,14 +155,20 @@ fun GroupHeader(
 @Composable
 fun ItemLine(
     row: ItemRow, about: About, onTick: () -> Unit, onOpen: () -> Unit, modifier: Modifier = Modifier,
-    onHistory: (() -> Unit)? = null, handle: (@Composable () -> Unit)? = null,
+    onSkip: () -> Unit = {}, onHistory: (() -> Unit)? = null, handle: (@Composable () -> Unit)? = null,
 ) {
+    var showMenu by remember(row.item.id) { mutableStateOf(false) }
     var showNote by remember(row.item.id) { mutableStateOf(false) }
     val quiet = MaterialTheme.colorScheme.onSurfaceVariant
     Column(modifier.fillMaxWidth()) {
         Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             TickBox(row.isDone, enabled = row.canTick && handle == null, label = row.item.text, onTick)
-            Column(Modifier.weight(1f).clickable(enabled = handle == null, onClick = onOpen).padding(vertical = 6.dp)) {
+            Column(
+                Modifier.weight(1f).combinedClickable(
+                    enabled = handle == null, onClick = onOpen,
+                    onLongClickLabel = stringResource(R.string.more_choices), onLongClick = { showMenu = true }.takeIf { row.canSkip },
+                ).padding(vertical = 6.dp),
+            ) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
                         row.item.text, Modifier.weight(1f, fill = false), style = MaterialTheme.typography.bodyLarge,
@@ -169,6 +176,9 @@ fun ItemLine(
                         textDecoration = if (row.isDone) TextDecoration.LineThrough else null,
                     )
                     if (row.item.isKey) KeyTag()
+                }
+                DropdownMenu(showMenu, { showMenu = false }) {
+                    DropdownMenuItem({ Text(stringResource(if (row.isSkipped) R.string.dont_skip else R.string.skip_this_time)) }, { showMenu = false; onSkip() })
                 }
                 for (line in about.lines) {
                     val status = MaterialTheme.colorScheme.error.takeIf { row.overdue } ?: quiet
@@ -255,6 +265,12 @@ private fun TickBox(done: Boolean, enabled: Boolean, label: String, onTick: () -
 }
 
 /** Ticks or unticks a row. */
+/** Skips an item this time, or takes that back. */
+fun AppViewModel.skip(row: ItemRow) {
+    val occurrence = row.occurrence?.takeIf { row.canSkip } ?: return
+    launch { store.mark(occurrence.id, if (row.isSkipped) Outcome.OPEN else Outcome.SKIPPED) }
+}
+
 fun AppViewModel.tick(row: ItemRow) {
     val occurrence = row.occurrence ?: return row.earlyDue?.let { due -> launch { store.markEarly(row.item.id, due) } } ?: Unit
     launch { store.mark(occurrence.id, if (row.isDone) Outcome.OPEN else Outcome.DONE) }

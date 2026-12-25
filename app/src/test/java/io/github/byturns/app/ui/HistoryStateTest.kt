@@ -99,6 +99,25 @@ class HistoryStateTest {
         assertFalse(today().isEmpty)
     }
 
+    @Test fun onlyWhatIsDueAndNotDoneCanBeSkipped() = runTest {
+        make("FREQ=WEEKLY;BYDAY=MO,WE")
+        val item = history().item
+        assertTrue(ItemRow(item, row(21)).canSkip)
+        store.mark(row(21).id, Outcome.SKIPPED)
+        assertTrue(ItemRow(item, row(21)).canSkip)
+        store.mark(row(21).id, Outcome.DONE)
+        assertFalse(ItemRow(item, row(21)).canSkip)
+        assertFalse(ItemRow(item, null, earlyDue = december.atDay(23)).canSkip)
+    }
+
+    /** Step 29 of the plan: the next time it is due stays as it was. */
+    @Test fun skippingLeavesTheNextTimeAlone() = runTest {
+        make("FREQ=WEEKLY;BYDAY=MO,WE")
+        store.mark(row(21).id, Outcome.SKIPPED)
+        now = now.plusDays(2)
+        assertEquals(mapOf(21 to Outcome.SKIPPED, 23 to Outcome.OPEN), history().rows.map { it.key.dayOfMonth to it.value.outcome }.toMap())
+    }
+
     @Test fun aMonthIsLaidOutInWholeWeeks() = runTest {
         make()
         val weeks = history().weeks(december)
