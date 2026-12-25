@@ -2,6 +2,8 @@ package io.github.byturns.app.text
 
 import io.github.byturns.app.data.Checklist
 import io.github.byturns.app.data.Item
+import io.github.byturns.app.data.Reminder
+import io.github.byturns.app.data.isSet
 import io.github.byturns.app.data.Schedule
 import io.github.byturns.app.data.Section
 import io.github.byturns.app.schedule.ScheduleEngine
@@ -18,7 +20,7 @@ import java.time.LocalTime
 import java.time.MonthDay
 
 /** Why a line can't be added as it is. */
-enum class Problem { NOT_UNDERSTOOD, NEEDS_EVERY, NEEDS_NAME, NEEDS_DAY, NO_SUCH_DATE, DATE_PASSED, NOTE_ALONE, ROUTINE_NEEDS_DAYS }
+enum class Problem { NOT_UNDERSTOOD, NEEDS_EVERY, NEEDS_NAME, NEEDS_DAY, NO_SUCH_DATE, DATE_PASSED, NEEDS_TIME, NOTE_ALONE, ROUTINE_NEEDS_DAYS }
 
 /** One line of text, as it was read. */
 sealed interface Line {
@@ -27,7 +29,7 @@ sealed interface Line {
     data class ListName(val name: String, val schedule: Schedule?) : Line
     data class SectionName(val name: String) : Line
     /** @property schedule null when the line gives neither a repeat nor a time. With only a time, its rule is null. */
-    data class Entry(val text: String, val schedule: Schedule? = null, val isKey: Boolean = false, val keep: Boolean = false, val tags: List<String> = emptyList()) : Line
+    data class Entry(val text: String, val schedule: Schedule? = null, val isKey: Boolean = false, val keep: Boolean = false, val tags: List<String> = emptyList(), val reminder: Reminder = Reminder()) : Line
     data class Note(val text: String) : Line
     /** @property word the part that wasn't understood. */
     data class Bad(val problem: Problem, val word: String = "", val isHeading: Boolean = false) : Line
@@ -56,7 +58,8 @@ object TextFormat {
     private val TIME_12 = Regex("(1[0-2]|0?[1-9])(?::([0-5]\\d))?(am|pm)")
     private val ORDINAL = Regex("(\\d{1,2})(?:st|nd|rd|th)")
     private val TAG = Regex("#\\p{L}[\\p{L}\\p{N}_-]*")
-    private val FLAG = Regex("!\\p{L}+")
+    private val FLAG = Regex("!\\p{L}[^\\s\"“”]*")
+    private val REMIND = Regex("!remind(?:-(?:(\\d{1,4})(m|h)|(?:(\\d{1,2})d-)?(\\d{1,2}:\\d{2})))?")
     private val HEADING = Regex("(#+)(?:\\s+(.*))?")
     /** What other apps and emails put in front of a list's lines. */
     private val BULLET = Regex("^(?:[-*•–]\\s+|\\d{1,3}[.)]\\s+)?(?:\\[[ xX]?]\\s+)?")
@@ -83,6 +86,7 @@ object TextFormat {
     private fun readListName(name: String, today: LocalDate): Line = when (val read = readEntry(name, today, isHeading = true)) {
         is Line.Entry -> when {
             read.tags.isNotEmpty() -> Line.Bad(Problem.NOT_UNDERSTOOD, "#" + read.tags.first(), isHeading = true)
+            read.reminder.isSet -> Line.Bad(Problem.NOT_UNDERSTOOD, "!remind", isHeading = true)
             read.isKey || read.keep -> Line.Bad(Problem.NOT_UNDERSTOOD, if (read.isKey) "!key" else "!keep", isHeading = true)
             read.schedule == null -> Line.ListName(read.text, null)
             read.schedule.rule == null || read.schedule.anyDay || read.schedule.pattern(false).repeat == Repeat.ONCE -> Line.Bad(Problem.ROUTINE_NEEDS_DAYS, isHeading = true)
@@ -122,7 +126,7 @@ object TextFormat {
             left.indices.find { isTime(left.map(String::lowercase), it) }?.let { return Line.Bad(Problem.NOT_UNDERSTOOD, left[it]) }
             if (!isHeading && left.size > 1 && left.last().lowercase() in DAYS) return Line.Bad(Problem.NEEDS_EVERY, left.last())
         }
-        return Line.Entry(rest, schedule, marks.isKey, marks.keep, marks.tags)
+        return Line.Entry(rest, schedule, marks.isKey, marks.keep, marks.tags, marks.reminder)
     }
 
     private fun List<MatchResult>.wordAt(wrong: Reading.Wrong, text: String) = getOrNull(wrong.at)?.value ?: lastOrNull()?.value ?: text
@@ -136,17 +140,40 @@ object TextFormat {
         val marks = Marks()
         marks.takeFromEnd(marked.joinToString(" ")) ?: return marks.bad()
         if (name.isEmpty()) return Line.Bad(Problem.NEEDS_NAME)
-        if (words.isEmpty()) return Line.Entry(name, null, marks.isKey, marks.keep, marks.tags)
+        if (words.isEmpty()) return Line.Entry(name, null, marks.isKey, marks.keep, marks.tags, marks.reminder)
         return when (val reading = Reader(words.map(String::lowercase), today).read()) {
-            is Reading.Right -> Line.Entry(name, reading.schedule, marks.isKey, marks.keep, marks.tags)
+            is Reading.Right -> Line.Entry(name, reading.schedule, marks.isKey, marks.keep, marks.tags, marks.reminder)
             is Reading.Wrong -> if (reading.isMeant) Line.Bad(reading.problem, words.getOrElse(reading.at) { words.last() }) else null
         }
     }
 
-    /** The #tags, !key and !keep at the end of a line. */
+    /** !remind, !remind-30m, !remind-1h, !remind-08:00 or !remind-1d-19:00. */
+    private fun readReminder(mark: String): Reminder? {
+        val (count, unit, days, time) = REMIND.matchEntire(mark.lowercase())?.destructured ?: return null
+        if (time.isNotEmpty()) {
+            val (hour, minute) = TIME.matchEntire(time)?.destructured ?: return null
+            return Reminder(daysBefore = days.ifEmpty { "0" }.toInt(), time = LocalTime.of(hour.toInt(), minute.toInt())).takeIf { it.daysBefore!! <= 30 }
+        }
+        return Reminder(minutesBefore = count.ifEmpty { "0" }.toInt() * if (unit == "h") 60 else 1).takeIf { it.minutesBefore!! <= 24 * 60 }
+    }
+
+    private fun write(reminder: Reminder): String? {
+        val minutes = reminder.minutesBefore
+        return when {
+            reminder.time != null -> "!remind-" + (if ((reminder.daysBefore ?: 0) > 0) "${reminder.daysBefore}d-" else "") + write(reminder.time)
+            minutes == null -> null
+            minutes == 0 -> "!remind"
+            else -> "!remind-" + if (minutes % 60 == 0) "${minutes / 60}h" else "${minutes}m"
+        }
+    }
+
+    private fun write(time: LocalTime) = "%02d:%02d".format(java.util.Locale.ROOT, time.hour, time.minute)
+
+    /** The #tags, !key, !keep and !remind at the end of a line. */
     private class Marks {
         var isKey = false
         var keep = false
+        var reminder = Reminder()
         val tags = mutableListOf<String>()
         private var unknown = ""
 
@@ -158,6 +185,7 @@ object TextFormat {
                 when {
                     word.equals("!key", true) -> isKey = true
                     word.equals("!keep", true) -> keep = true
+                    FLAG.matches(word) && readReminder(word) != null -> reminder = readReminder(word)!!
                     TAG.matches(word) -> word.drop(1).lowercase().let { if (it !in tags) tags.add(0, it) }
                     FLAG.matches(word) -> { unknown = word; return null }
                     else -> return rest
@@ -348,7 +376,7 @@ object TextFormat {
             val routine = list.checklist.isRoutine
             appendLine().appendLine("# " + entry(list.checklist.name, if (routine) words(list.checklist.schedule, false, today, engine) else "", today, isHeading = true))
             fun items(sectionId: String?) = list.items.filter { item -> item.sectionId.takeIf { id -> list.sections.any { it.id == id } } == sectionId }.forEach { item ->
-                val marks = item.tagList.map { "#$it" } + listOfNotNull("!key".takeIf { item.isKey }, "!keep".takeIf { item.keepUntilDone })
+                val marks = item.tagList.map { "#$it" } + listOfNotNull("!key".takeIf { item.isKey }, "!keep".takeIf { item.keepUntilDone }, write(item.reminder))
                 appendLine((listOf(entry(item.text, words(item.schedule, routine, today, engine), today)) + marks).joinToString(" "))
                 if (item.note.isNotEmpty()) item.note.lines().forEach { appendLine("> $it".trimEnd()) }
             }
@@ -403,7 +431,7 @@ object TextFormat {
             pattern.every > 1 -> engine.firstDue(schedule, today)
             else -> start?.takeIf { it > today }
         }
-        return listOfNotNull(words.ifEmpty { null }, schedule.time?.let { "%02d:%02d".format(java.util.Locale.ROOT, it.hour, it.minute) }, from?.let { "from $it" }).joinToString(" ")
+        return listOfNotNull(words.ifEmpty { null }, schedule.time?.let(::write), from?.let { "from $it" }).joinToString(" ")
     }
 
     private fun ordinal(number: Int) = "$number" + when { number in 11..13 -> "th"; number % 10 == 1 -> "st"; number % 10 == 2 -> "nd"; number % 10 == 3 -> "rd"; else -> "th" }

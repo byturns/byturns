@@ -29,6 +29,7 @@ class MainActivity : ComponentActivity() {
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) { model.keepUpToDate() }
         }
+        (application as ByturnsApp).followChanges()
         setContent { AppUi(model) }
     }
 
@@ -37,8 +38,16 @@ class MainActivity : ComponentActivity() {
         receive(intent)
     }
 
-    /** Text shared by another app, or a text file opened with this one. */
+    /** A reminder that was tapped, text shared by another app, or a text file opened with this one. */
     private fun receive(intent: Intent) {
+        intent.getStringExtra(OPEN_LIST)?.let { id ->
+            lifecycleScope.launch { if ((application as ByturnsApp).store.lists.checklist(id)?.state?.deletedAt == null) model.openList.value = id }
+        }
         lifecycleScope.launch { intent.incoming(this@MainActivity)?.let { model.incoming.value = it } }
+    }
+
+    companion object {
+        /** The ID of the checklist to show. */
+        const val OPEN_LIST = "open_list"
     }
 }

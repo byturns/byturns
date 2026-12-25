@@ -1,5 +1,6 @@
 package io.github.byturns.app.text
 
+import io.github.byturns.app.data.Reminder
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -7,6 +8,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import java.time.LocalDate
+import java.time.LocalTime
 
 /** Each line of text, and what it must be read as. */
 @RunWith(RobolectricTestRunner::class)
@@ -191,6 +193,19 @@ class TextFormatTest {
         val social = read("Social #social every 1st mon 18:00 !key") as Line.Entry
         assertEquals(listOf("Social", listOf("social"), true, "FREQ=MONTHLY;BYDAY=1MO"), listOf(social.text, social.tags, social.isKey, social.schedule?.rule))
         assertEquals(listOf("social"), (read("\"Call every one\" every mon #social") as Line.Entry).tags)
+    }
+
+    @Test fun reminders() {
+        fun reminder(mark: String) = (read("X every day 18:00 $mark") as Line.Entry).reminder
+        assertEquals(Reminder(minutesBefore = 0), reminder("!remind"))
+        assertEquals(Reminder(minutesBefore = 30), reminder("!remind-30m"))
+        assertEquals(Reminder(minutesBefore = 120), reminder("!Remind-2h"))
+        assertEquals(Reminder(daysBefore = 0, time = LocalTime.of(8, 0)), reminder("!remind-08:00 !key #tag"))
+        assertEquals(Reminder(daysBefore = 1, time = LocalTime.of(19, 0)), reminder("!remind-1d-19:00"))
+        for (bad in listOf("!remind-", "!remind-soon", "!remind-1d", "!remind-25:00", "!remind-31d-19:00", "!remind-1441m", "!reminder")) {
+            assertEquals(bad, Line.Bad(Problem.NOT_UNDERSTOOD, bad), read("X every day 18:00 $bad"))
+        }
+        assertTrue(read("# Morning every day !remind") is Line.Bad)
     }
 
     @Test fun headingsNotesAndComments() {

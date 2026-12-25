@@ -75,6 +75,50 @@
         <item quantity="one">%d entry of history</item>
         <item quantity="other">%d entries of history</item>
     </plurals>
+    <!-- Reminders -->
+    <string name="reminder">Reminder</string>
+    <string name="reminders">Reminders</string>
+    <!-- "Reminder · The day before at 19:00" -->
+    <string name="reminder_line">Reminder · %1$s</string>
+    <string name="no_reminder">No reminder</string>
+    <string name="reminder_needs_time">Needs a time to remind you before</string>
+    <string name="remind_at">Remind at</string>
+    <string name="remind_at_time">At its time</string>
+    <string name="remind_on_day">On the day</string>
+    <string name="remind_day_before">The day before</string>
+    <plurals name="remind_days_before">
+        <item quantity="one">%d day before</item>
+        <item quantity="other">%d days before</item>
+    </plurals>
+    <plurals name="remind_hours_before">
+        <item quantity="one">%d hour before</item>
+        <item quantity="other">%d hours before</item>
+    </plurals>
+    <plurals name="remind_minutes_before">
+        <item quantity="one">%d minute before</item>
+        <item quantity="other">%d minutes before</item>
+    </plurals>
+    <string name="due_tomorrow">Due tomorrow</string>
+    <string name="notifications">Notifications</string>
+    <string name="notifications_on">On</string>
+    <string name="notifications_off">Off, so reminders can\'t show</string>
+    <string name="exact_time">On the minute</string>
+    <string name="exact_on">Reminders come at their exact time</string>
+    <string name="exact_off">Not allowed, so reminders can be late</string>
+    <string name="battery_saver">Battery saver</string>
+    <string name="battery_ok">Doesn\'t hold back reminders or backups</string>
+    <string name="battery_not_ok">Can hold back reminders and backups</string>
+    <string name="still_late">Reminders still late?</string>
+    <string name="still_late_note">Opens dontkillmyapp.com, a guide for each make of phone</string>
+    <string name="reminders_ok">Allowed, and on time</string>
+    <string name="reminders_may_be_late">Can be late. Tap to see why</string>
+    <string name="reminders_blocked">Your phone is blocking reminders. Tap to fix it.</string>
+    <string name="battery_question">Get reminders on time?</string>
+    <string name="battery_question_note">Your phone\'s battery saver can hold back reminders and automatic backups. Android will ask whether Byturns may run in the background.</string>
+    <string name="exact_question">Reminders on the minute?</string>
+    <string name="exact_question_note">Without this, reminders can come late. Android will show a setting for Byturns to turn on.</string>
+    <string name="next">Next</string>
+    <string name="not_now">Not now</string>
     <!-- Adding from text. The words in quotation marks after "such as" are part of the text format, and stay in English -->
     <string name="add_several">Add several</string>
     <string name="paste_list">Paste a list</string>
@@ -107,6 +151,7 @@
     <string name="bad_date_passed">That date has passed</string>
     <string name="bad_note_alone">A note needs an item above it</string>
     <string name="bad_routine_days">A routine needs its days, such as “every day” or “every mon”</string>
+    <string name="bad_needs_time">“!remind” needs a time to go by, such as “18:00”</string>
     <string name="text_too_long">That text is too long to add in one go</string>
     <string name="no_text_there">There is no text in that file</string>
     <string name="share_as_text">Share as text</string>

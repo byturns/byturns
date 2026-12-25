@@ -5,6 +5,7 @@ import io.github.byturns.app.data.ChecklistKind
 import io.github.byturns.app.data.Item
 import io.github.byturns.app.data.Schedule
 import io.github.byturns.app.data.Section
+import io.github.byturns.app.data.timeIn
 import io.github.byturns.app.schedule.ScheduleEngine
 import io.github.byturns.app.ui.Pattern
 import io.github.byturns.app.ui.Repeat
@@ -86,9 +87,10 @@ class AddPlan(val lists: List<PlannedList>, val bad: List<BadLine>, /** Some ite
                         val schedule = (read.schedule ?: Schedule()).let { if (oneOff) it.with(Pattern(Repeat.ONCE)) else it }.startingAgain(today, engine)
                         val planned = PlannedItem(
                             i, Item(checklistId = into.id, sectionId = section?.section?.id, text = read.text, position = 0, schedule = schedule, isKey = read.isKey,
-                                keepUntilDone = read.keep || oneOff, tags = read.tags.joinToString(" "), state = unsaved),
+                                keepUntilDone = read.keep || oneOff, reminder = read.reminder, tags = read.tags.joinToString(" "), state = unsaved),
                             isThere = has.items.any { it.checklistId == into.id && same(it.text, read.text) },
                         )
+                        if (read.reminder.minutesBefore != null && planned.item.timeIn(into) == null) { bad += BadLine(i, text, Line.Bad(Problem.NEEDS_TIME)); afterBad = true; return@forEachIndexed }
                         section!!.items += planned
                         item = planned
                     }

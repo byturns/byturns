@@ -43,7 +43,10 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.byturns.app.R
+import io.github.byturns.app.data.Checklist
 import io.github.byturns.app.data.ChecklistKind
+import io.github.byturns.app.data.isSet
+import io.github.byturns.app.data.timeIn
 import io.github.byturns.app.text.AddPlan
 import io.github.byturns.app.text.BadLine
 import io.github.byturns.app.text.Existing
@@ -114,6 +117,7 @@ private fun Preview(text: String, onChange: (String) -> Unit, listId: String, mo
         val new = plan.toSave(chosen)
         val into = plan.lists.filter { list -> new.lists.any { it.id == list.checklist.id } || list.items.any { it.line in chosen } }
         model.launch { model.store.addAll(new.lists, new.sections, new.items) }
+        if (new.items.any { it.reminder.isSet }) model.reminderQuestion.value = ReminderQuestion.NOTIFICATIONS
         nav.back()
         into.singleOrNull()?.let { nav.open("list/${it.checklist.id}") } ?: nav.tab(Navigator.LISTS)
     }
@@ -161,7 +165,7 @@ private fun Preview(text: String, onChange: (String) -> Unit, listId: String, mo
                 for (section in list.sections) {
                     if (section.section != null) item("section${section.section.id}") { GroupHeader(section.section.name, "") }
                     items(section.items, { it.line }) { planned ->
-                        PlannedRow(planned, list.checklist.isRoutine, planned.line in chosen, { changed = if (planned.line in changed) changed - planned.line else changed + planned.line }) { editing = planned.line }
+                        PlannedRow(planned, list.checklist, planned.line in chosen, { changed = if (planned.line in changed) changed - planned.line else changed + planned.line }) { editing = planned.line }
                     }
                 }
             }
@@ -177,14 +181,15 @@ private fun Preview(text: String, onChange: (String) -> Unit, listId: String, mo
 
 /** What an item will be: its repeat, its tags, and whether the list has it already. */
 @Composable
-private fun PlannedItem.about(inRoutine: Boolean) = listOfNotNull(
+private fun PlannedItem.about(list: Checklist): String { val inRoutine = list.isRoutine; return listOfNotNull(
     if (isThere) stringResource(R.string.already_there) else null,
     item.schedule.inWords(inRoutine), item.tagList.joinToString(" ") { "#$it" }.ifEmpty { null },
     if (item.keepUntilDone && item.schedule.pattern(inRoutine).repeat != Repeat.ONCE) stringResource(R.string.keep_title) else null,
-).joinToString(" · ")
+    if (item.reminder.isSet) stringResource(R.string.reminder_line, item.reminder.inWords(item.timeIn(list) != null)) else null,
+).joinToString(" · ") }
 
 @Composable
-private fun PlannedRow(planned: PlannedItem, inRoutine: Boolean, chosen: Boolean, onChoose: () -> Unit, onEdit: () -> Unit) = Column {
+private fun PlannedRow(planned: PlannedItem, list: Checklist, chosen: Boolean, onChoose: () -> Unit, onEdit: () -> Unit) = Column {
     val quiet = MaterialTheme.colorScheme.onSurfaceVariant
     Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
         Checkbox(chosen, { onChoose() }, Modifier.semantics { contentDescription = planned.item.text })
@@ -193,7 +198,7 @@ private fun PlannedRow(planned: PlannedItem, inRoutine: Boolean, chosen: Boolean
                 Text(planned.item.text, Modifier.weight(1f, fill = false), style = MaterialTheme.typography.bodyLarge, color = if (chosen) MaterialTheme.colorScheme.onSurface else quiet)
                 if (planned.item.isKey) KeyTag()
             }
-            Text(planned.about(inRoutine), style = MaterialTheme.typography.bodySmall, color = quiet)
+            Text(planned.about(list), style = MaterialTheme.typography.bodySmall, color = quiet)
             if (planned.item.note.isNotEmpty()) Text(planned.item.note.lines().first(), style = MaterialTheme.typography.bodySmall, color = quiet, maxLines = 1)
         }
     }
@@ -222,7 +227,7 @@ private fun LineDialog(line: String, planWith: (String) -> AddPlan, at: Int, onC
                 val item = list?.items?.find { it.line == at }
                 when {
                     bad != null -> Text(bad.bad.inWords(), color = MaterialTheme.colorScheme.error)
-                    item != null -> Text("${item.item.text}\n${item.about(list.checklist.isRoutine)}")
+                    item != null -> Text("${item.item.text}\n${item.about(list.checklist)}")
                 }
                 if (bad != null && bad.bad.canBePlain) TextButton({ onSave(plain(text)) }) { Text(stringResource(R.string.use_as_name)) }
             }
@@ -248,6 +253,7 @@ private fun Line.Bad.inWords(): String = when (problem) {
     Problem.NEEDS_DAY -> stringResource(R.string.bad_needs_day)
     Problem.NO_SUCH_DATE -> stringResource(R.string.bad_no_such_date)
     Problem.DATE_PASSED -> stringResource(R.string.bad_date_passed)
+    Problem.NEEDS_TIME -> stringResource(R.string.bad_needs_time)
     Problem.NOTE_ALONE -> stringResource(R.string.bad_note_alone)
     Problem.ROUTINE_NEEDS_DAYS -> stringResource(R.string.bad_routine_days)
 }

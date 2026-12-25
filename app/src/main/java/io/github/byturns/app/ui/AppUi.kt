@@ -76,6 +76,7 @@ class Navigator(start: List<String>) {
         const val LISTS = "lists"
         const val SETTINGS = "settings"
         const val BACKUPS = "backups"
+        const val REMINDERS = "reminders"
         const val REORDER_LISTS = "reorderLists"
         val Saver = listSaver<Navigator, String>({ it.stack.toList() }, ::Navigator)
     }
@@ -133,6 +134,9 @@ fun AppUi(model: AppViewModel) {
         val undo = rememberUndoBar()
         val saved = rememberSaveableStateHolder()
         BackHandler(nav.stack.size > 1) { nav.back() }
+        val openList = model.openList.collectAsStateWithLifecycle().value
+        LaunchedEffect(openList) { if (openList != null) { nav.open("list/$openList"); model.openList.value = null } }
+        ReminderQuestions(model)
         val incoming = model.incoming.collectAsStateWithLifecycle().value
         LaunchedEffect(incoming) {
             // A paste into a new item opens its own preview, which has taken the text by now.
@@ -157,6 +161,7 @@ fun AppUi(model: AppViewModel) {
                     "newItem" -> EditItemScreen(null, id.ifEmpty { null }, model, nav, undo)
                     "addText" -> AddTextScreen(id, model, nav)
                     Navigator.REORDER_LISTS -> ReorderListsScreen(model, nav)
+                    Navigator.REMINDERS -> RemindersScreen(model, nav)
                     Navigator.BACKUPS -> BackupScreen(model, nav)
                     Navigator.SETTINGS -> SettingsScreen(look, model, nav)
                 }

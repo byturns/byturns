@@ -42,14 +42,14 @@ class AddPlanTest {
     /** All that the text format holds, without IDs, colours and history. The days it falls due stand for its first day, as the text gives the next one. */
     private suspend fun Store.shape() = contents().map { c ->
         listOf(c.checklist.name, c.checklist.kind, c.checklist.schedule.takeIf { c.checklist.kind == ChecklistKind.ROUTINE }, c.sections.map { it.name }, c.items.map { i ->
-            listOf(i.text, c.sections.find { it.id == i.sectionId }?.name, i.schedule.copy(start = null), ScheduleEngine().dueDates(i.schedule, today, today.plusDays(800)), i.isKey, i.keepUntilDone, i.tags, i.note)
+            listOf(i.text, c.sections.find { it.id == i.sectionId }?.name, i.schedule.copy(start = null), ScheduleEngine().dueDates(i.schedule, today, today.plusDays(800)), i.isKey, i.keepUntilDone, i.reminder, i.tags, i.note)
         })
     }
 
     private val sixLists = buildString {
-        appendLine("# Morning every day 07:00\nDrink water !key\n## Get ready\nShower\nPack a bag every weekday\n> Laptop\n>\n> and charger")
-        appendLine("# Chores\nBins out every tue !keep\n## Kitchen\nClean the fridge every 1st sat\n\"Check every tap\" every 3 days from 2026-12-27\n## Bathroom\nDescale every 3 months 22nd")
-        appendLine("# Social\nPhone a friend every week #friends #fun\nParty once 2026-12-31 20:00\nCard for Sam every 12 mar 09:00")
+        appendLine("# Morning every day 07:00\nDrink water !key !remind\n## Get ready\nShower\nPack a bag every weekday\n> Laptop\n>\n> and charger")
+        appendLine("# Chores\nBins out every tue !keep !remind-1d-19:00\n## Kitchen\nClean the fridge every 1st sat\n\"Check every tap\" every 3 days from 2026-12-27\n## Bathroom\nDescale every 3 months 22nd")
+        appendLine("# Social\nPhone a friend every week #friends #fun\nParty once 2026-12-31 20:00 !remind-2h\nCard for Sam every 12 mar 09:00")
         appendLine("# Admin\nPay rent every last day\nFile papers every 2 weeks mon and thu\nSort post")
         appendLine("# Garden\n" + (1..20).joinToString("\n") { "Water bed $it every $it days".replace("every 1 days", "every day") })
         append("# Big\n" + (1..18).joinToString("\n") { "Job $it every ${if (it % 2 == 0) "mon" else "last fri"} #big" })
@@ -137,6 +137,12 @@ class AddPlanTest {
         assertEquals(listOf("A", "Empty"), saved.lists.map { it.name })
         assertEquals(0, saved.sections.size)
         assertEquals(listOf("One"), saved.items.map(Item::text))
+    }
+
+    @Test fun aReminderBeforeATimeNeedsOne() = runTest {
+        val plan = store.plan("# Chores\nBins every tue !remind\nOven every tue 10:00 !remind\n# Morning every day 07:00\nShower !remind")
+        assertEquals(listOf(1 to Problem.NEEDS_TIME), plan.bad.map { it.line to it.bad.problem })
+        assertEquals(2, plan.items.size)
     }
 
     @Test fun badLinesAreReportedWithTheirPlace() = runTest {

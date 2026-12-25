@@ -20,7 +20,7 @@ abstract class ByturnsDatabase : RoomDatabase() {
     abstract fun occurrences(): OccurrenceDao
 
     companion object {
-        const val VERSION = 2
+        const val VERSION = 3
         const val FILE_NAME = "byturns.db"
 
         /**
@@ -29,6 +29,10 @@ abstract class ByturnsDatabase : RoomDatabase() {
          */
         val MIGRATIONS: Array<Migration> = arrayOf(
             Migration(1, 2) { it.execSQL("ALTER TABLE items ADD COLUMN tags TEXT NOT NULL DEFAULT ''") },
+            Migration(2, 3) {
+                it.execSQL("ALTER TABLE items ADD COLUMN reminder_days_before INTEGER")
+                it.execSQL("ALTER TABLE items ADD COLUMN reminder_time TEXT")
+            },
         )
 
         fun open(context: Context): ByturnsDatabase =

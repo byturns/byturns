@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -35,10 +36,14 @@ fun TodayScreen(model: AppViewModel, nav: Navigator, modifier: Modifier) {
 
     val folding = rememberFolding(state.due + state.stillOpen)
     val backupFailed = model.backups.state.collectAsStateWithLifecycle().value.failed
+    val blocked = remindersBlocked(model)
+    val warnings = listOfNotNull(
+        if (backupFailed) R.string.backup_failing to Navigator.BACKUPS else null, if (blocked) R.string.reminders_blocked to Navigator.REMINDERS else null,
+    )
     LazyColumn(modifier.fillMaxSize(), contentPadding = listPadding) {
-        if (backupFailed) item("backup") {
+        items(warnings, { it.second }) { (message, place) ->
             Text(
-                stringResource(R.string.backup_failing), Modifier.fillMaxWidth().clickable(role = Role.Button) { nav.open(Navigator.BACKUPS) }.heightIn(min = 48.dp).padding(horizontal = 18.dp, vertical = 12.dp),
+                stringResource(message), Modifier.fillMaxWidth().clickable(role = Role.Button) { nav.open(place) }.heightIn(min = 48.dp).padding(horizontal = 18.dp, vertical = 12.dp),
                 style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error,
             )
         }
