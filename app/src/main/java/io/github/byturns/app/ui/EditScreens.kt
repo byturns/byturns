@@ -170,6 +170,10 @@ fun EditItemScreen(itemId: String?, listId: String?, model: AppViewModel, nav: N
         }
         RepeatFields(schedule, schedule.applyTo(old?.schedule ?: Schedule(), list.isRoutine, today), list.isRoutine, state) { keep = true }
         TimeField(schedule)
+        if (old != null) Column(Modifier.fillMaxWidth().clickable(role = Role.Button) { nav.open("history/${old.id}") }.padding(vertical = 12.dp)) {
+            Text(stringResource(R.string.history), style = MaterialTheme.typography.bodyLarge)
+            Text(stringResource(R.string.history_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
         SwitchRow(R.string.key_item_title, R.string.key_item_note, isKey) { isKey = it }
         SwitchRow(R.string.keep_title, R.string.keep_note, keep) { keep = it }
         OutlinedTextField(

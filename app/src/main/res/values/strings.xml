@@ -24,6 +24,27 @@
     <string name="any_day">Any day</string>
     <string name="collapse_all">Collapse all lists</string>
     <string name="expand_all">Expand all lists</string>
+    <!-- An item's history -->
+    <string name="history">History</string>
+    <string name="history_note">See and correct past days</string>
+    <string name="see_history">See its history</string>
+    <string name="previous_month">Previous month</string>
+    <string name="next_month">Next month</string>
+    <string name="done_of">Done %1$d of %2$d</string>
+    <string name="nothing_counted">Nothing to count yet</string>
+    <string name="outcome_done">Done</string>
+    <string name="outcome_not_done">Not done</string>
+    <string name="outcome_skipped">Skipped</string>
+    <string name="outcome_paused">Paused</string>
+    <string name="outcome_open">Still open</string>
+    <string name="skipped_or_paused">Skipped or paused</string>
+    <string name="skip_this_time">Skip this time</string>
+    <string name="dont_skip">Don\'t skip</string>
+    <string name="more_choices">More choices</string>
+    <string name="skipped_note">Doesn\'t count as done or not done</string>
+    <!-- "Done Fri 25 Dec at 07:42" -->
+    <string name="done_on_at">Done %1$s at %2$s</string>
+    <string name="changed_later">Changed afterwards</string>
     <string name="show_details">Show details</string>
     <string name="hide_details">Hide details</string>
     <!-- For something done before the day it was due -->

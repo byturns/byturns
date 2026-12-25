@@ -8,6 +8,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -19,6 +20,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
@@ -153,14 +155,20 @@ fun GroupHeader(
 @Composable
 fun ItemLine(
     row: ItemRow, about: About, onTick: () -> Unit, onOpen: () -> Unit, modifier: Modifier = Modifier,
-    showHistory: Boolean = false, handle: (@Composable () -> Unit)? = null,
+    onSkip: () -> Unit = {}, onHistory: (() -> Unit)? = null, handle: (@Composable () -> Unit)? = null,
 ) {
+    var showMenu by remember(row.item.id) { mutableStateOf(false) }
     var showNote by remember(row.item.id) { mutableStateOf(false) }
     val quiet = MaterialTheme.colorScheme.onSurfaceVariant
     Column(modifier.fillMaxWidth()) {
         Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             TickBox(row.isDone, enabled = row.canTick && handle == null, label = row.item.text, onTick)
-            Column(Modifier.weight(1f).clickable(enabled = handle == null, onClick = onOpen).padding(vertical = 6.dp)) {
+            Column(
+                Modifier.weight(1f).combinedClickable(
+                    enabled = handle == null, onClick = onOpen,
+                    onLongClickLabel = stringResource(R.string.more_choices), onLongClick = { showMenu = true }.takeIf { row.canSkip },
+                ).padding(vertical = 6.dp),
+            ) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
                         row.item.text, Modifier.weight(1f, fill = false), style = MaterialTheme.typography.bodyLarge,
@@ -168,6 +176,9 @@ fun ItemLine(
                         textDecoration = if (row.isDone) TextDecoration.LineThrough else null,
                     )
                     if (row.item.isKey) KeyTag()
+                }
+                DropdownMenu(showMenu, { showMenu = false }) {
+                    DropdownMenuItem({ Text(stringResource(if (row.isSkipped) R.string.dont_skip else R.string.skip_this_time)) }, { showMenu = false; onSkip() })
                 }
                 for (line in about.lines) {
                     val status = MaterialTheme.colorScheme.error.takeIf { row.overdue } ?: quiet
@@ -186,7 +197,10 @@ fun ItemLine(
                 Icon(painterResource(R.drawable.ic_notes), stringResource(if (showNote) R.string.hide_note else R.string.show_note), tint = quiet)
             }
             // Last, so the dots of every row line up.
-            if (showHistory && handle == null && row.lastTimes.isNotEmpty()) LastTimes(row.lastTimes)
+            if (onHistory != null && handle == null && row.lastTimes.isNotEmpty()) Box(
+                Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).clickable(onClickLabel = stringResource(R.string.see_history), role = Role.Button, onClick = onHistory),
+                Alignment.CenterEnd,
+            ) { LastTimes(row.lastTimes) }
             handle?.invoke()
         }
         if (showNote && !about.wholeNote) Text(row.item.note, Modifier.padding(start = 54.dp, end = 18.dp, bottom = 10.dp), style = MaterialTheme.typography.bodyMedium, color = quiet)
@@ -207,7 +221,7 @@ private fun LastTimes(outcomes: List<Outcome>) {
     val counted = outcomes.filter { it == Outcome.DONE || it == Outcome.NOT_DONE }
     val spoken = stringResource(R.string.last_times, counted.count { it == Outcome.DONE }, counted.size)
     val colour = MaterialTheme.colorScheme.onSurfaceVariant
-    Canvas(Modifier.padding(horizontal = 8.dp).size((outcomes.size * 10).dp, 8.dp).clearAndSetSemantics { contentDescription = spoken }) {
+    Canvas(Modifier.padding(horizontal = 8.dp).size((outcomes.size * 10).dp, 8.dp).semantics { contentDescription = spoken }) {
         val radius = 3.dp.toPx()
         outcomes.forEachIndexed { i, outcome ->
             val centre = Offset(5.dp.toPx() + i * 10.dp.toPx(), size.height / 2)
@@ -251,6 +265,12 @@ private fun TickBox(done: Boolean, enabled: Boolean, label: String, onTick: () -
 }
 
 /** Ticks or unticks a row. */
+/** Skips an item this time, or takes that back. */
+fun AppViewModel.skip(row: ItemRow) {
+    val occurrence = row.occurrence?.takeIf { row.canSkip } ?: return
+    launch { store.mark(occurrence.id, if (row.isSkipped) Outcome.OPEN else Outcome.SKIPPED) }
+}
+
 fun AppViewModel.tick(row: ItemRow) {
     val occurrence = row.occurrence ?: return row.earlyDue?.let { due -> launch { store.markEarly(row.item.id, due) } } ?: Unit
     launch { store.mark(occurrence.id, if (row.isDone) Outcome.OPEN else Outcome.DONE) }
