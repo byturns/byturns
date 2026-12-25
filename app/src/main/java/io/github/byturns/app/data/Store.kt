@@ -70,6 +70,9 @@ class Store(private val db: ByturnsDatabase, private val clock: () -> ZonedDateT
 
     suspend fun saveSetting(name: String, value: String) = lists.save(Setting(name, value, RowState(now().toInstant())))
 
+    /** Reads and saves in one go, so two quick taps can't undo each other. */
+    suspend fun changeSetting(name: String, change: (String) -> String) = db.withTransaction { saveSetting(name, change(lists.setting(name).orEmpty())) }
+
     /** Every change goes through here, so every change can be undone. */
     private suspend fun change(marking: String? = null, block: suspend (now: ZonedDateTime, today: LocalDate) -> Unit) {
         val change = db.withTransaction {

@@ -46,6 +46,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.byturns.app.R
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
@@ -159,6 +160,14 @@ private val tabs = listOf(
     Tab(Navigator.LISTS, R.string.lists, R.drawable.ic_list_alt),
 )
 
+/** One choice that switches between the two, and is only there when there is a list to collapse. */
+@Composable
+private fun collapseAll(model: AppViewModel, setting: String, shown: Set<String>?, collapsed: StateFlow<Set<String>?>): Pair<Int, () -> Unit>? {
+    val now = collapsed.collectAsStateWithLifecycle().value.orEmpty()
+    if (shown.isNullOrEmpty()) return null
+    return (if (now.containsAll(shown)) R.string.expand_all else R.string.collapse_all) to { model.toggleCollapsed(setting, shown) }
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun Tabs(place: String, model: AppViewModel, nav: Navigator, undo: UndoBar) {
@@ -166,8 +175,12 @@ private fun Tabs(place: String, model: AppViewModel, nav: Navigator, undo: UndoB
     var adding by remember { mutableStateOf(false) }
     Scaffold(
         topBar = { 
-            if (place != Navigator.LISTS || lists.orEmpty().size < 2) TabBar(tabs.first { it.place == place }.label, model, nav)
-            else TabBar(R.string.lists, model, nav, R.string.reorder_lists to { nav.open(Navigator.REORDER_LISTS) })
+            val more = when (place) {
+                Navigator.TODAY -> collapseAll(model, AppViewModel.COLLAPSED_TODAY, model.today.collectAsStateWithLifecycle().value?.shownLists, model.collapsedToday)
+                Navigator.WEEK -> collapseAll(model, AppViewModel.COLLAPSED_WEEK, model.week.collectAsStateWithLifecycle().value?.shownLists, model.collapsedWeek)
+                else -> if (lists.orEmpty().size < 2) null else R.string.reorder_lists to { nav.open(Navigator.REORDER_LISTS) }
+            }
+            TabBar(tabs.first { it.place == place }.label, model, nav, *listOfNotNull(more).toTypedArray())
         },
         bottomBar = {
             NavigationBar {

@@ -17,16 +17,19 @@ val listPadding = PaddingValues(bottom = 96.dp)
 fun TodayScreen(model: AppViewModel, nav: Navigator, modifier: Modifier) {
     val loaded = model.today.collectAsStateWithLifecycle().value
     // Lets the opening time be measured up to the list itself, not the empty screen before it.
-    ReportDrawnWhen { loaded != null }
+    val collapsed = model.collapsedToday.collectAsStateWithLifecycle().value
+    ReportDrawnWhen { loaded != null && collapsed != null }
     val state = loaded ?: return
+    if (collapsed == null) return
+    val onCollapse = { id: String -> model.toggleCollapsed(AppViewModel.COLLAPSED_TODAY, setOf(id)) }
     if (!state.hasLists) return EmptyScreen(R.string.lists_empty, R.string.new_checklist, modifier) { nav.open("editList") }
     if (state.isEmpty) return EmptyScreen(R.string.today_empty, R.string.see_lists, modifier) { nav.tab(Navigator.LISTS) }
 
     val folding = rememberFolding(state.due + state.stillOpen)
     LazyColumn(modifier.fillMaxSize(), contentPadding = listPadding) {
         overdueRows(state.overdue, model, nav)
-        dueRows("today", state.due, state.today, folding, model, nav)
+        dueRows("today", state.due, state.today, folding, collapsed, onCollapse, model, nav)
         if (state.stillOpen.isNotEmpty()) sectionHeading("open", R.string.still_open)
-        dueRows("open", state.stillOpen, state.today, folding, model, nav)
+        dueRows("open", state.stillOpen, state.today, folding, collapsed, onCollapse, model, nav)
     }
 }

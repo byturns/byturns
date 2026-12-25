@@ -124,6 +124,23 @@ class TimeViewsTest {
         assertEquals(listOf("2027-01-05", "2027-01-07", "2027-01-10"), week.days.map { it.day.toString() })
     }
 
+    @Test fun collapsingIsRememberedAndNeverHidesWhatIsOverdue() = runTest {
+        make()
+        val (today, week) = open("2027-01-04T10:00Z")
+        assertEquals(setOf("morning", "chores"), today.shownLists)
+        assertEquals(setOf("morning", "chores"), week.shownLists)
+        suspend fun toggle(vararg ids: String) = store.changeSetting("collapsed_today") { it.toggled(ids.toSet()) }
+        suspend fun collapsed() = store.lists.setting("collapsed_today").asCollapsed()
+        toggle("chores")
+        assertEquals(setOf("chores"), collapsed())
+        // "Collapse all" with one collapsed already collapses the rest, then expands them all.
+        toggle("morning", "chores")
+        assertEquals(setOf("morning", "chores"), collapsed())
+        toggle("morning", "chores")
+        assertEquals(emptySet<String>(), collapsed())
+        assertEquals(listOf("council tax"), open("2027-01-04T11:00Z").first.overdue.map { it.item.id })
+    }
+
     @Test fun onlyWhatWasDoneBeforeThisVisitIsFolded() = runTest {
         make()
         open("2027-01-04T10:00Z")

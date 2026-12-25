@@ -22,6 +22,11 @@
     <string name="week_empty">Nothing left to do this week.</string>
     <string name="still_open">Still open this week</string>
     <string name="any_day">Any day</string>
+    <string name="collapse_all">Collapse all lists</string>
+    <string name="expand_all">Expand all lists</string>
+    <!-- Read out by TalkBack -->
+    <string name="collapse_list">Collapse %1$s</string>
+    <string name="expand_list">Expand %1$s</string>
     <!-- "Fri 25 Dec · Today" -->
     <string name="date_today">%1$s · Today</string>
     <string name="done_folded">%1$d done. Show</string>
