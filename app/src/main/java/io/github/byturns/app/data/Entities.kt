@@ -136,8 +136,12 @@ data class Item(
     /** An item opens a procedure or a rotation, never both. */
     @ColumnInfo(name = "opens_procedure_id") val opensProcedureId: String? = null,
     @ColumnInfo(name = "opens_rotation_id") val opensRotationId: String? = null,
+    /** In small letters, with a space between them. Read from text already; the screens don't use them yet. */
+    @ColumnInfo(name = "tags", defaultValue = "") val tags: String = "",
     @Embedded val state: RowState,
 ) {
+    val tagList get() = tags.split(' ').filter { it.isNotEmpty() }
+
     init {
         require(opensProcedureId == null || opensRotationId == null) { "An item opens a procedure or a rotation, not both" }
     }

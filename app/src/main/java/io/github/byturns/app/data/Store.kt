@@ -55,6 +55,21 @@ class Store(private val db: ByturnsDatabase, private val clock: () -> ZonedDateT
         if (old != null && (moved || old.schedule.differsFrom(item.schedule))) takeBackOpen(old, now, today)
     }
 
+    /** Adds lists, sections and items together, as one change to undo. Each goes last in its place, in the order given. */
+    suspend fun addAll(checklists: List<Checklist>, sections: List<Section>, items: List<Item>) = change { now, today ->
+        val state = RowState(now.toInstant())
+        val lastList = lists.checklists().maxOfOrNull { it.position } ?: -1
+        lists.saveChecklists(checklists.mapIndexed { i, list -> list.copy(position = lastList + 1 + i, schedule = list.schedule.countedFrom(null, today), state = state) })
+        for ((listId, its) in sections.groupBy { it.checklistId }) {
+            val last = lists.sections(listId).maxOfOrNull { it.position } ?: -1
+            lists.saveSections(its.mapIndexed { i, section -> section.copy(position = last + 1 + i, state = state) })
+        }
+        for ((listId, its) in items.groupBy { it.checklistId }) {
+            val next = nextPosition(listId)
+            lists.saveItems(its.mapIndexed { i, item -> item.copy(position = next + i, schedule = item.schedule.countedFrom(null, today), state = state) })
+        }
+    }
+
     /** Saves a new order. Each item's section and place come from where it now is in the list. */
     suspend fun reorderItems(items: List<Item>) = change { now, _ ->
         val before = lists.items().associateBy { it.id }

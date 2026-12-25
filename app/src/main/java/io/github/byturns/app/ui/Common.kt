@@ -34,6 +34,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -111,13 +112,14 @@ fun SheetRow(@StringRes label: Int, onClick: () -> Unit) = Text(
     style = MaterialTheme.typography.bodyLarge,
 )
 
-/** An empty screen says what to do next, with one button. */
+/** An empty screen says what to do next, with one main button. */
 @Composable
-fun EmptyScreen(@StringRes message: Int, @StringRes button: Int, modifier: Modifier = Modifier, onClick: () -> Unit) = Column(
+fun EmptyScreen(@StringRes message: Int, @StringRes button: Int, modifier: Modifier = Modifier, other: Pair<Int, () -> Unit>? = null, onClick: () -> Unit) = Column(
     modifier.fillMaxSize().padding(32.dp), Arrangement.spacedBy(16.dp, Alignment.CenterVertically), Alignment.CenterHorizontally,
 ) {
     Text(stringResource(message), style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center)
     Button(onClick) { Text(stringResource(button)) }
+    if (other != null) TextButton(other.second) { Text(stringResource(other.first)) }
 }
 
 @Composable
@@ -209,7 +211,7 @@ fun ItemLine(
 }
 
 @Composable
-private fun KeyTag() = Text(
+internal fun KeyTag() = Text(
     stringResource(R.string.key_item),
     Modifier.background(MaterialTheme.colorScheme.secondaryContainer, RoundedCornerShape(5.dp)).padding(horizontal = 6.dp, vertical = 1.dp),
     style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSecondaryContainer,

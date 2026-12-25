@@ -20,14 +20,16 @@ abstract class ByturnsDatabase : RoomDatabase() {
     abstract fun occurrences(): OccurrenceDao
 
     companion object {
-        const val VERSION = 1
+        const val VERSION = 2
         const val FILE_NAME = "byturns.db"
 
         /**
          * One entry for each change of [VERSION]. There is no fallback that wipes the data: if a migration is
          * missing, the app stops with an error and the data stays as it was.
          */
-        val MIGRATIONS: Array<Migration> = emptyArray()
+        val MIGRATIONS: Array<Migration> = arrayOf(
+            Migration(1, 2) { it.execSQL("ALTER TABLE items ADD COLUMN tags TEXT NOT NULL DEFAULT ''") },
+        )
 
         fun open(context: Context): ByturnsDatabase =
             Room.databaseBuilder(context, ByturnsDatabase::class.java, FILE_NAME)

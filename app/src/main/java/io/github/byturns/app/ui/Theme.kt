@@ -57,6 +57,9 @@ enum class ListColour(private val light: Long, private val dark: Long, @param:St
     val color: Color @Composable get() = Color(if (LocalDark.current) dark else light)
 
     companion object {
+        /** For the next new list, so that neighbours differ. */
+        fun next(lists: Int) = entries[(lists * 3 + 1) % entries.size].id
+
         /** Sky and lavender were dropped for being too close to teal and blue. Lists that had them keep the nearest. */
         fun of(id: String) = entries.find { it.id == id } ?: if (id == "lavender") BLUE else TEAL
     }

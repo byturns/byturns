@@ -33,6 +33,7 @@
     <string name="automatic_backup">Automatic backup</string>
     <string name="backup_folder">Folder</string>
     <string name="backup_no_folder">Choose one to start</string>
+    <string name="backup_only_here">These files are only on this phone unless you copy or sync them somewhere else.</string>
     <string name="backup_how_often">How often</string>
     <string name="every_day">Every day</string>
     <string name="every_week">Every week</string>
@@ -49,8 +50,8 @@
     <string name="files">Files</string>
     <string name="send_backup">Send a backup</string>
     <string name="send_backup_note">Everything in one file, through the Share menu</string>
-    <string name="save_csv">Save history as a table (CSV)</string>
-    <string name="save_csv_note">For a spreadsheet or R. It can\'t be restored</string>
+    <string name="save_csv">Export history for analysis</string>
+    <string name="save_csv_note">A CSV file, for spreadsheets. Not a backup</string>
     <string name="csv_saved">History saved</string>
     <string name="restore_backup">Restore a backup</string>
     <string name="restore_backup_note">Replaces everything in the app</string>
@@ -74,6 +75,44 @@
         <item quantity="one">%d entry of history</item>
         <item quantity="other">%d entries of history</item>
     </plurals>
+    <!-- Adding from text. The words in quotation marks after "such as" are part of the text format, and stay in English -->
+    <string name="add_several">Add several</string>
+    <string name="paste_list">Paste a list</string>
+    <string name="add_several_note">Type or paste a list. A repeat can go at the end, such as “Water the plants every 3 days”. A line like “# Chores” starts a checklist, and “## Kitchen” a section.</string>
+    <string name="one_item_a_line">One item on each line</string>
+    <string name="open_text_file">Open a text file</string>
+    <string name="preview">Preview</string>
+    <string name="preview_note">Nothing is added yet. Tap a line to change it.</string>
+    <string name="add_count">Add %1$d</string>
+    <string name="fix_first">Fix %1$d first</string>
+    <plurals name="need_fixing">
+        <item quantity="one">%d needs fixing</item>
+        <item quantity="other">%d need fixing</item>
+    </plurals>
+    <string name="needs_fixing">Needs fixing</string>
+    <string name="add_to">Add to</string>
+    <string name="new_list">New list</string>
+    <string name="list_there">Adds to your list</string>
+    <string name="already_there">Already in this list</string>
+    <string name="edit_line">Change this line</string>
+    <string name="use_as_name">Use it all as the name</string>
+    <string name="add_as_several">Add as %1$d items?</string>
+    <string name="add_as_several_note">You pasted several lines.</string>
+    <string name="as_one_item">Keep as one</string>
+    <string name="bad_not_understood">Didn\'t understand “%1$s”</string>
+    <string name="bad_needs_every">Put “every” before the day, such as “every %1$s”</string>
+    <string name="bad_needs_name">Needs a name</string>
+    <string name="bad_needs_day">Needs a day, such as “every 2 weeks mon” or “every last fri”</string>
+    <string name="bad_no_such_date">Not every month has that date. For the end of the month, use “every last day”</string>
+    <string name="bad_date_passed">That date has passed</string>
+    <string name="bad_note_alone">A note needs an item above it</string>
+    <string name="bad_routine_days">A routine needs its days, such as “every day” or “every mon”</string>
+    <string name="text_too_long">That text is too long to add in one go</string>
+    <string name="no_text_there">There is no text in that file</string>
+    <string name="share_as_text">Share as text</string>
+    <string name="share_lists">Share lists as text</string>
+    <!-- The first line of the text -->
+    <string name="text_comment">Made with Byturns. These are the lists only, without their history.</string>
     <!-- An item's history -->
     <string name="history">History</string>
     <string name="history_note">See and correct past days</string>

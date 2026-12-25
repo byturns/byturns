@@ -35,6 +35,9 @@ interface ChecklistDao {
     @Query("SELECT * FROM sections WHERE deleted_at IS NULL AND checklist_id = :checklistId ORDER BY position")
     fun watchSections(checklistId: String): Flow<List<Section>>
 
+    @Query("SELECT * FROM sections WHERE deleted_at IS NULL ORDER BY position")
+    fun watchEverySection(): Flow<List<Section>>
+
     /** In the order a checklist shows them: those outside any section first, then section by section. */
     @Query(
         "SELECT items.* FROM items LEFT JOIN sections ON sections.id = items.section_id AND sections.deleted_at IS NULL " +

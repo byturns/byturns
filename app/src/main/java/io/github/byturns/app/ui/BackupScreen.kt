@@ -72,6 +72,7 @@ fun BackupScreen(model: AppViewModel, nav: Navigator) {
             FieldLabel(R.string.automatic_backup)
             ValueRow(R.string.backup_folder, state.folder ?: stringResource(R.string.backup_no_folder)) { pickFolder.launch(null) }
             if (state.folder != null) {
+                Text(stringResource(R.string.backup_only_here), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 val often = mapOf(Every.DAY to stringResource(R.string.every_day), Every.WEEK to stringResource(R.string.every_week))
                 Choice(R.string.backup_how_often, often.getValue(state.every), often.toList(), stringResource(R.string.backup_keeps, often.getValue(state.every), BackupNames.KEEP)) { model.backups.setEvery(it) }
                 ValueRow(R.string.back_up_now, lastBackup(state)) { model.launch { say(if (model.backups.backUp()) R.string.backed_up else R.string.backup_failed) } }

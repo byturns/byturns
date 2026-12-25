@@ -93,7 +93,7 @@ class BackupFileTest {
         for (bad in listOf("", "hello", "[]", "{}", "{\"app\":\"other\",\"tables\":{}}", file.dropLast(200), file.replace("\"pauses\"", "\"x\""))) {
             assertEquals(bad.take(40), BadBackup.NOT_A_BACKUP, why(bad))
         }
-        assertEquals(BadBackup.FROM_A_NEWER_VERSION, why(file.replace("\"schema\":1", "\"schema\":99")))
+        assertEquals(BadBackup.FROM_A_NEWER_VERSION, why(file.replace("\"schema\":${ByturnsDatabase.VERSION}", "\"schema\":99")))
     }
 
     @Test fun aRowThatDoesNotFitChangesNothing() = runTest {
@@ -121,5 +121,13 @@ class BackupFileTest {
         assertEquals("not_done", lines[2].substringAfter("2026-12-26,,").substringBefore(","))
         // Three times due, the header, and the end of the last line. The deleted item is left out.
         assertEquals(5, lines.size)
+    }
+
+    @Test fun aBackupFromBeforeTagsStillRestores() = runTest {
+        fill()
+        val old = StringWriter().also { BackupFile.write(db, now, it) }.toString().replace("\"schema\":${ByturnsDatabase.VERSION}", "\"schema\":1").replace(",\"tags\":\"\"", "")
+        assertTrue("\"tags\"" !in old && "\"schema\":1" in old)
+        BackupFile.restore(other, BackupFile.read(StringReader(old)))
+        assertEquals(db.checklists().everyItem(), other.checklists().everyItem())
     }
 }

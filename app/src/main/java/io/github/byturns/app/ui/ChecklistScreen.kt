@@ -35,6 +35,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
@@ -66,6 +67,7 @@ fun ChecklistScreen(id: String, model: AppViewModel, nav: Navigator, undo: UndoB
     var reordering by rememberSaveable { mutableStateOf(false) }
     var section by remember { mutableStateOf<Section?>(null) }
     val sections = state.groups.mapNotNull { it.section }
+    val context = LocalContext.current
 
     Scaffold(
         topBar = {
@@ -75,7 +77,9 @@ fun ChecklistScreen(id: String, model: AppViewModel, nav: Navigator, undo: UndoB
                 else MoreMenu(
                     R.string.edit_checklist to { nav.open("editList/$id") },
                     R.string.add_section to { section = Section(checklistId = id, name = "", position = (sections.maxOfOrNull { it.position } ?: -1) + 1, state = unsaved) },
+                    R.string.add_several to { nav.open("addText/$id") },
                     R.string.reorder to { reordering = true },
+                    R.string.share_as_text to { model.share(context, listOf(list)) },
                     detailsChoice(model),
                 )
             }

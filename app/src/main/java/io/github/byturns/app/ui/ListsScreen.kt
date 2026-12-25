@@ -43,7 +43,7 @@ fun ListsScreen(model: AppViewModel, nav: Navigator, modifier: Modifier) {
     val lists = model.checklists.collectAsStateWithLifecycle().value ?: return
     val items = model.items.collectAsStateWithLifecycle().value ?: return
     val counts = remember(items) { items.groupingBy { it.checklistId }.eachCount() }
-    if (lists.isEmpty()) return EmptyScreen(R.string.lists_empty, R.string.new_checklist, modifier) { nav.open("editList") }
+    if (lists.isEmpty()) return EmptyScreen(R.string.lists_empty, R.string.new_checklist, modifier, R.string.paste_list to { nav.open("addText/") }) { nav.open("editList") }
 
     LazyColumn(modifier.fillMaxSize(), contentPadding = listPadding) {
         items(lists, { it.id }) { list ->

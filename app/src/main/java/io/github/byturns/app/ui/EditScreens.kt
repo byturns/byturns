@@ -148,6 +148,7 @@ fun EditItemScreen(itemId: String?, listId: String?, model: AppViewModel, nav: N
     }
     val sections by remember(list.id) { model.sections(list.id) }.collectAsStateWithLifecycle(null)
     val deleted = stringResource(R.string.deleted)
+    var pasted by rememberSaveable { mutableStateOf<String?>(null) }
 
     fun save() {
         val base = old ?: Item(newItemId, list.id, text = "", position = 0, state = unsaved)
@@ -164,7 +165,10 @@ fun EditItemScreen(itemId: String?, listId: String?, model: AppViewModel, nav: N
             nav.back()
         } },
     ) {
-        NameField(R.string.item_text, text, isNew = old == null) { text = it }
+        NameField(R.string.item_text, text, isNew = old == null) {
+            // Several lines at once are a paste. Enter, one key at a time, isn't.
+            if (old == null && it.length > text.length + 1 && it.lines().count(String::isNotBlank) > 1) pasted = it else text = it
+        }
         Choice(R.string.list, list.name, lists.filter { it.kind != ChecklistKind.PROCEDURE }.map { it.id to it.name }) { chosenList = it; sectionId = null }
         if (!sections.isNullOrEmpty()) {
             val none = stringResource(R.string.no_section)
@@ -183,6 +187,15 @@ fun EditItemScreen(itemId: String?, listId: String?, model: AppViewModel, nav: N
             placeholder = { Text(stringResource(R.string.note_hint)) }, keyboardOptions = KeyboardOptions(KeyboardCapitalization.Sentences),
         )
     }
+    pasted?.let { lines ->
+        AlertDialog(
+            { pasted = null },
+            title = { Text(stringResource(R.string.add_as_several, lines.lines().count(String::isNotBlank))) },
+            text = { Text(stringResource(R.string.add_as_several_note)) },
+            confirmButton = { TextButton({ pasted = null; nav.back(); model.incoming.value = Incoming(lines); nav.openAgain("addText/${list.id}") }) { Text(stringResource(R.string.preview)) } },
+            dismissButton = { TextButton({ pasted = null; text = lines }) { Text(stringResource(R.string.as_one_item)) } },
+        )
+    }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -197,7 +210,7 @@ fun EditChecklistScreen(id: String, model: AppViewModel, nav: Navigator, undo: U
     val newListId = rememberSaveable { newId() }
     var name by rememberSaveable { mutableStateOf(old?.name.orEmpty()) }
     var kind by rememberSaveable { mutableStateOf(old?.kind ?: ChecklistKind.ROUTINE) }
-    var colour by rememberSaveable { mutableStateOf(old?.colour ?: ListColour.entries.let { it[(lists.size * 3 + 1) % it.size] }.id) }
+    var colour by rememberSaveable { mutableStateOf(old?.colour ?: ListColour.next(lists.size)) }
     val schedule = rememberSaveable(saver = ScheduleForm.Saver) { ScheduleForm(old?.schedule?.takeIf { it.rule != null } ?: Schedule("FREQ=DAILY"), false) }
     val deleted = stringResource(R.string.deleted)
 
