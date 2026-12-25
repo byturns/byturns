@@ -25,6 +25,7 @@ data class TodayState(
     val hasLists: Boolean, val engine: ScheduleEngine,
 ) {
     val isEmpty get() = overdue.isEmpty() && due.isEmpty() && stillOpen.isEmpty()
+    val shownLists get() = (due + stillOpen).listIds()
 }
 
 data class DayGroup(val day: LocalDate, val groups: List<ListGroup>)
@@ -39,6 +40,18 @@ data class WeekState(
 ) {
     val end: LocalDate get() = start.plusDays(6)
     val isEmpty get() = overdue.isEmpty() && stillOpen.isEmpty() && days.isEmpty() && everyDay.isEmpty()
+    val shownLists get() = (stillOpen + days.flatMap { it.groups }).listIds()
+}
+
+private fun List<ListGroup>.listIds() = map { it.checklist.id }.toSet()
+
+/** The checklists collapsed on one tab, kept as a setting: their IDs with spaces between. */
+fun String?.asCollapsed(): Set<String> = orEmpty().split(' ').filter { it.isNotEmpty() }.toSet()
+
+/** Collapses [lists], or expands them if all of them are collapsed already. Leaves every other checklist as it is. */
+fun String.toggled(lists: Set<String>): String {
+    val collapsed = asCollapsed()
+    return (if (collapsed.containsAll(lists)) collapsed - lists else collapsed + lists).joinToString(" ")
 }
 
 /** @param items in the order their checklists show them. */

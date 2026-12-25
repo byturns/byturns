@@ -18,6 +18,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
@@ -68,19 +69,33 @@ fun LazyListScope.overdueRows(rows: List<ItemRow>, model: AppViewModel, nav: Nav
     ItemLine(row, stringResource(R.string.overdue_since, shortDate(row.occurrence!!.dueDate)), { model.tick(row) }, { nav.open("editItem/${row.item.id}") }, Modifier.animateItem())
 }
 
-/** Each checklist's name, what is due from it, then one line for what is done. @param section keeps the keys apart, as a checklist can be in several. */
-fun LazyListScope.dueRows(section: String, groups: List<ListGroup>, day: LocalDate, folding: Folding, model: AppViewModel, nav: Navigator) {
+/**
+ * Each checklist's name, what is due from it, then one line for what is done. A collapsed one is only its name and count.
+ *
+ * @param section keeps the keys apart, as a checklist can be in several.
+ */
+fun LazyListScope.dueRows(
+    section: String, groups: List<ListGroup>, day: LocalDate, folding: Folding, collapsed: Set<String>, onCollapse: (String) -> Unit,
+    model: AppViewModel, nav: Navigator,
+) {
     for (group in groups) {
         val key = "$section/${group.checklist.id}"
         val coming = group.rows.all { it.occurrence == null }
+        val isCollapsed = group.checklist.id in collapsed
         item(key, "header") {
-            val progress = if (coming) null else stringResource(R.string.progress, group.done, group.rows.size)
+            val progress = when {
+                !coming -> stringResource(R.string.progress, group.done, group.rows.size)
+                isCollapsed -> pluralStringResource(R.plurals.item_count, group.rows.size, group.rows.size)
+                else -> null
+            }
             val time = group.checklist.schedule.time?.takeIf { group.checklist.isRoutine }?.let { clock(it) }
             GroupHeader(
                 group.checklist.name, if (time != null && progress != null) stringResource(R.string.time_and_progress, time, progress) else time ?: progress.orEmpty(),
                 Modifier.clickable { nav.open("list/${group.checklist.id}") }, ListColour.of(group.checklist.colour).color,
+                isCollapsed, { onCollapse(group.checklist.id) },
             )
         }
+        if (isCollapsed) continue
         val (folded, shown) = group.rows.partition(folding::isFolded)
         items(shown, { "$section/${it.item.id}" }, { "item" }) { DueLine(it, group, day, model, nav) }
         if (folded.isEmpty()) continue

@@ -119,8 +119,12 @@ fun ColourDot(colour: Color, size: Int = 10) = Box(Modifier.size(size.dp).backgr
 
 /** A list's or section's name, with its progress on the right. */
 @Composable
-fun GroupHeader(name: String, right: String, modifier: Modifier = Modifier, colour: Color? = null) = Row(
-    modifier.fillMaxWidth().heightIn(min = 40.dp).padding(start = sideMargin + 6.dp, end = sideMargin + 6.dp, top = 12.dp, bottom = 4.dp),
+fun GroupHeader(
+    name: String, right: String, modifier: Modifier = Modifier, colour: Color? = null, collapsed: Boolean = false, onCollapse: (() -> Unit)? = null,
+) = Row(
+    // The arrow's button brings its own space around it.
+    modifier.fillMaxWidth().heightIn(min = 40.dp).padding(start = sideMargin + 6.dp)
+        .then(if (onCollapse == null) Modifier.padding(end = sideMargin + 6.dp, top = 12.dp, bottom = 4.dp) else Modifier),
     verticalAlignment = Alignment.CenterVertically,
 ) {
     if (colour != null) {
@@ -129,6 +133,12 @@ fun GroupHeader(name: String, right: String, modifier: Modifier = Modifier, colo
     }
     Text(name, Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
     Text(right, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    if (onCollapse != null) IconButton(onCollapse) {
+        Icon(
+            painterResource(if (collapsed) R.drawable.ic_expand else R.drawable.ic_collapse),
+            stringResource(if (collapsed) R.string.expand_list else R.string.collapse_list, name), tint = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
 }
 
 /**

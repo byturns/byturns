@@ -69,11 +69,21 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }.flowOn(Dispatchers.Default).shared()
 
-    fun week(): Flow<WeekState?> = day.filterNotNull().flatMapLatest { day ->
+    /** Worked out only while This week is on screen. */
+    val week: StateFlow<WeekState?> = day.filterNotNull().flatMapLatest { day ->
         combine(store.lists.watchChecklists(), store.lists.watchItems(), store.history.watchToday(day.today, day.engine.dayStart(day.today))) { lists, items, rows ->
             weekState(day, lists, items, todayState(day, lists, items, rows))
         }
-    }.flowOn(Dispatchers.Default)
+    }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(), null)
+
+    val collapsedToday = collapsed(COLLAPSED_TODAY)
+    val collapsedWeek = collapsed(COLLAPSED_WEEK)
+
+    private fun collapsed(setting: String): StateFlow<Set<String>?> =
+        store.lists.watchSettings().map { all -> all.find { it.name == setting }?.value.asCollapsed() }.shared()
+
+    /** @param setting [COLLAPSED_TODAY] or [COLLAPSED_WEEK]. */
+    fun toggleCollapsed(setting: String, lists: Set<String>) = launch { store.changeSetting(setting) { it.toggled(lists) } }
 
     /** Runs while the app is on screen. Starts again when the user changes when a day or week starts. */
     suspend fun keepUpToDate() = store.lists.watchSettings()
@@ -130,6 +140,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     companion object {
         const val DARK_MODE = "dark_mode"
         const val WALLPAPER_COLOURS = "wallpaper_colours"
+        const val COLLAPSED_TODAY = "collapsed_today"
+        const val COLLAPSED_WEEK = "collapsed_week"
     }
 }
 
