@@ -113,6 +113,19 @@ class ScheduleEngine(val settings: DaySettings = DaySettings()) {
         return changed + added
     }
 
+    /** The days an item is due, whether from its own repeat or its routine's. */
+    fun dueBetween(item: Item, checklist: Checklist, from: LocalDate, to: LocalDate): List<LocalDate> {
+        val schedule = scheduleOf(item, checklist) ?: return emptyList()
+        return dueDates(schedule, maxOf(from, firstDay(item, schedule) ?: return emptyList()), to)
+    }
+
+    /** True if it is due on each of the 7 days from [from], or from its first day if that is later. */
+    fun isDaily(item: Item, checklist: Checklist, from: LocalDate): Boolean {
+        val schedule = scheduleOf(item, checklist) ?: return false
+        val first = maxOf(from, firstDay(item, schedule) ?: return false)
+        return first <= from.plusDays(6) && dueDates(schedule, first, first.plusDays(6)).size == 7
+    }
+
     /** The first due day after [after], or null if there is none in the next five years. */
     fun nextDue(item: Item, checklist: Checklist, after: LocalDate): LocalDate? {
         val schedule = scheduleOf(item, checklist) ?: return null

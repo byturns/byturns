@@ -13,7 +13,6 @@ import io.github.byturns.app.data.Item
 import io.github.byturns.app.data.Occurrence
 import io.github.byturns.app.data.Outcome
 import io.github.byturns.app.data.Section
-import io.github.byturns.app.schedule.ScheduleEngine
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
@@ -30,7 +29,6 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.time.Duration
 import java.time.LocalDate
-import java.time.LocalDateTime
 
 /** One line on a screen: an item, and the occurrence a tick would change. */
 data class ItemRow(
@@ -43,12 +41,6 @@ data class ItemRow(
     val isDone get() = occurrence?.outcome == Outcome.DONE
 }
 
-data class ListGroup(val checklist: Checklist, val rows: List<ItemRow>) {
-    val done get() = rows.count { it.isDone }
-}
-
-data class TodayState(val today: LocalDate, val overdue: List<ItemRow>, val groups: List<ListGroup>, val hasLists: Boolean, val engine: ScheduleEngine)
-
 data class SectionGroup(val section: Section?, val rows: List<ItemRow>)
 
 data class ChecklistState(val checklist: Checklist, val today: LocalDate, val groups: List<SectionGroup>) {
@@ -57,8 +49,6 @@ data class ChecklistState(val checklist: Checklist, val today: LocalDate, val gr
     val total get() = due.size
     val done get() = due.count { it.isDone }
 }
-
-private data class Day(val engine: ScheduleEngine, val today: LocalDate, val now: LocalDateTime)
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class AppViewModel(app: Application) : AndroidViewModel(app) {
@@ -78,6 +68,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             todayState(day, lists, items, rows)
         }
     }.flowOn(Dispatchers.Default).shared()
+
+    fun week(): Flow<WeekState?> = day.filterNotNull().flatMapLatest { day ->
+        combine(store.lists.watchChecklists(), store.lists.watchItems(), store.history.watchToday(day.today, day.engine.dayStart(day.today))) { lists, items, rows ->
+            weekState(day, lists, items, todayState(day, lists, items, rows))
+        }
+    }.flowOn(Dispatchers.Default)
 
     /** Runs while the app is on screen. Starts again when the user changes when a day or week starts. */
     suspend fun keepUpToDate() = store.lists.watchSettings()
@@ -110,22 +106,6 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun launch(block: suspend () -> Unit) {
         viewModelScope.launch { block() }
-    }
-
-    private fun todayState(day: Day, lists: List<Checklist>, items: List<Item>, rows: List<Occurrence>): TodayState {
-        val byId = items.withIndex().associate { (place, item) -> item.id to (place to item) }
-        val monday = day.engine.weekStart(day.today)
-        val shown = rows
-            .filter { it.outcome != Outcome.PAUSED }
-            .mapNotNull { row -> byId[row.itemId]?.let { (_, item) -> ItemRow(item, row, day.engine.isOverdue(item, row, day.now)) } }
-            // A monthly item from an earlier week is still open, but belongs in This month.
-            .filter { it.overdue || it.isDone || it.occurrence!!.dueDate >= monday }
-        val live = lists.map { it.id }.toSet()
-        val (overdue, due) = shown.filter { it.item.checklistId in live }.partition { it.overdue }
-        val groups = lists.mapNotNull { list ->
-            due.filter { it.item.checklistId == list.id }.sortedBy { byId.getValue(it.item.id).first }.takeIf { it.isNotEmpty() }?.let { ListGroup(list, it) }
-        }
-        return TodayState(day.today, overdue, groups, lists.isNotEmpty(), day.engine)
     }
 
     private fun checklistState(day: Day, list: Checklist, sections: List<Section>, items: List<Item>, recent: List<Occurrence>): ChecklistState {

@@ -1,0 +1,54 @@
+package io.github.byturns.app.ui
+
+import android.icu.text.DateIntervalFormat
+import android.icu.util.DateInterval
+import android.icu.util.TimeZone
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.byturns.app.R
+import java.time.LocalDate
+import java.util.Locale
+
+/** What is left of this week: any day, then each day with something due. Past days show only what can still be done. */
+@Composable
+fun WeekScreen(model: AppViewModel, nav: Navigator, modifier: Modifier) {
+    val state = remember { model.week() }.collectAsStateWithLifecycle(null).value ?: return
+    if (!state.hasLists) return EmptyScreen(R.string.lists_empty, R.string.new_checklist, modifier) { nav.open("editList") }
+    if (state.isEmpty) return EmptyScreen(R.string.week_empty, R.string.see_lists, modifier) { nav.tab(Navigator.LISTS) }
+
+    val folding = rememberFolding(state.stillOpen + state.days.flatMap { it.groups })
+    LazyColumn(modifier.fillMaxSize(), contentPadding = listPadding) {
+        item("dates", "dates") {
+            Text(dates(state.start, state.end), Modifier.padding(horizontal = sideMargin + 6.dp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        overdueRows(state.overdue, model, nav)
+        if (state.stillOpen.isNotEmpty()) sectionHeading("any", R.string.any_day)
+        dueRows("any", state.stillOpen, state.today, folding, model, nav)
+        for ((day, groups) in state.days) {
+            item("day/$day", "section") { SectionHeading(if (day == state.today) stringResource(R.string.date_today, shortDate(day)) else shortDate(day)) }
+            dueRows("day/$day", groups, day, folding, model, nav)
+        }
+        if (state.everyDay.isNotEmpty()) sectionHeading("every", R.string.repeat_daily)
+        items(state.everyDay, { "every/${it.first.id}" }, { "header" }) { (list, count) ->
+            GroupHeader(list.name, pluralStringResource(R.plurals.item_count, count, count), Modifier.clickable { nav.open("list/${list.id}") }, ListColour.of(list.colour).color)
+        }
+    }
+}
+
+/** "21–27 Dec", in the way the phone's language writes it. */
+private fun dates(from: LocalDate, to: LocalDate): String {
+    val format = DateIntervalFormat.getInstance("dMMM", Locale.getDefault()).apply { timeZone = TimeZone.getTimeZone("UTC") }
+    return format.format(DateInterval(from.toEpochDay() * DAY_MILLIS, to.toEpochDay() * DAY_MILLIS))
+}

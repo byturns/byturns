@@ -426,7 +426,8 @@ private fun DateField(@StringRes label: Int, date: LocalDate, today: LocalDate, 
     ) { DatePicker(picker) }
 }
 
-private const val DAY_MILLIS = 86_400_000L
+/** The date picker and the week's dates count in UTC days. */
+const val DAY_MILLIS = 86_400_000L
 
 /** Equal boxes in a row, to pick one or several from. */
 @Composable
