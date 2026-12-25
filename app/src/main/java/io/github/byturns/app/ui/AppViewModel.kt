@@ -37,8 +37,11 @@ data class ItemRow(
     val overdue: Boolean = false,
     val nextDue: LocalDate? = null,
     val lastTimes: List<Outcome> = emptyList(),
+    /** Not due yet, but can be ticked already: the day it is due. */
+    val earlyDue: LocalDate? = null,
 ) {
     val isDone get() = occurrence?.outcome == Outcome.DONE
+    val canTick get() = occurrence != null || earlyDue != null
 }
 
 data class SectionGroup(val section: Section?, val rows: List<ItemRow>)
@@ -72,9 +75,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** Worked out only while This week is on screen. */
     val week: StateFlow<WeekState?> = day.filterNotNull().flatMapLatest { day ->
         combine(store.lists.watchChecklists(), store.lists.watchItems(), store.history.watchToday(day.today, day.engine.dayStart(day.today))) { lists, items, rows ->
-            weekState(day, lists, items, todayState(day, lists, items, rows))
+            weekState(day, lists, items, rows, todayState(day, lists, items, rows))
         }
     }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(), null)
+
+    /** Whether every item shows all it has: for reviewing. The same on every screen. */
+    val showDetails = store.lists.watchSettings().map { all -> all.any { it.name == SHOW_DETAILS && it.value == "true" } }.shared()
+
+    fun toggleDetails() = launch { store.changeSetting(SHOW_DETAILS) { if (it == "true") "false" else "true" } }
 
     val collapsedToday = collapsed(COLLAPSED_TODAY)
     val collapsedWeek = collapsed(COLLAPSED_WEEK)
@@ -122,7 +130,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val history = recent.groupBy { it.itemId }
         val rows = items.map { item ->
             val its = history[item.id].orEmpty()
-            val current = its.firstOrNull { it.outcome == Outcome.OPEN } ?: its.lastOrNull { it.periodEnd > day.now }
+            val current = its.firstOrNull { it.outcome == Outcome.OPEN }
+                ?: its.filter { it.periodEnd > day.now }.let { live -> live.lastOrNull { it.dueDate <= day.today } ?: live.firstOrNull() }
             ItemRow(
                 item, current, current != null && day.engine.isOverdue(item, current, day.now),
                 nextDue = if (current == null) day.engine.nextDue(item, list, day.today) else null,
@@ -140,6 +149,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     companion object {
         const val DARK_MODE = "dark_mode"
         const val WALLPAPER_COLOURS = "wallpaper_colours"
+        const val SHOW_DETAILS = "show_details"
         const val COLLAPSED_TODAY = "collapsed_today"
         const val COLLAPSED_WEEK = "collapsed_week"
     }

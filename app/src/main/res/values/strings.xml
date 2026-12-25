@@ -24,6 +24,10 @@
     <string name="any_day">Any day</string>
     <string name="collapse_all">Collapse all lists</string>
     <string name="expand_all">Expand all lists</string>
+    <string name="show_details">Show details</string>
+    <string name="hide_details">Hide details</string>
+    <!-- For something done before the day it was due -->
+    <string name="done_on">Done %1$s</string>
     <!-- Read out by TalkBack -->
     <string name="collapse_list">Collapse %1$s</string>
     <string name="expand_list">Expand %1$s</string>

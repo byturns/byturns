@@ -34,7 +34,7 @@ fun WeekScreen(model: AppViewModel, nav: Navigator, modifier: Modifier) {
         item("dates", "dates") {
             Text(dates(state.start, state.end), Modifier.padding(horizontal = sideMargin + 6.dp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        overdueRows(state.overdue, model, nav)
+        overdueRows(state.overdue, state.lists, state.today, model, nav)
         if (state.stillOpen.isNotEmpty()) sectionHeading("any", R.string.any_day)
         dueRows("any", state.stillOpen, state.today, folding, collapsed, onCollapse, model, nav)
         for ((day, groups) in state.days) {

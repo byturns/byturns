@@ -23,7 +23,7 @@ import java.time.temporal.TemporalAdjusters.previousOrSame
 data class DaySettings(val dayStart: LocalTime = LocalTime.of(3, 0), val weekStart: DayOfWeek = DayOfWeek.MONDAY)
 
 /** What the engine needs to know of an item's past: the rows that may still change, and the last day filled in. */
-data class ItemHistory(val open: List<Occurrence> = emptyList(), val latestDueDate: LocalDate? = null)
+data class ItemHistory(val open: List<Occurrence> = emptyList(), val latestDueDate: LocalDate? = null, val doneEarly: Set<LocalDate> = emptySet())
 
 /**
  * Works out what is due and what became of it. It has no clock, database or Android in it: the time is always
@@ -98,19 +98,29 @@ class ScheduleEngine(val settings: DaySettings = DaySettings()) {
                 if (settled == row) null else settled.copy(state = saved)
             }
 
-        val inRoutine = checklist.kind == ChecklistKind.ROUTINE
         val schedule = scheduleOf(item, checklist) ?: return changed
         val first = firstDay(item, schedule) ?: return changed
         // The first day moves on when a rule changes, so the days before the change aren't filled in by the new rule.
         val from = maxOf(first, history.latestDueDate?.plusDays(1) ?: first)
-        val added = dueDates(schedule, from, dayOf(now)).map { due ->
-            val row = Occurrence(
-                id = Occurrence.idFor(item.id, due), itemId = item.id, dueDate = due, dueTime = schedule.time,
-                periodEnd = periodEnd(schedule, due, inRoutine), state = saved,
-            )
-            settle(row, item, itsPauses, now, turn)
-        }
+        val added = dueDates(schedule, from, dayOf(now)).filter { it !in history.doneEarly }
+            .map { due -> settle(newRow(item, checklist, schedule, due, saved), item, itsPauses, now, turn) }
         return changed + added
+    }
+
+    private fun newRow(item: Item, checklist: Checklist, schedule: Schedule, due: LocalDate, state: RowState) = Occurrence(
+        id = Occurrence.idFor(item.id, due), itemId = item.id, dueDate = due, dueTime = schedule.time,
+        periodEnd = periodEnd(schedule, due, inRoutine = checklist.kind == ChecklistKind.ROUTINE), state = state,
+    )
+
+    /**
+     * An item done before its day. Its row is made now rather than when it comes due, and the schedule stays as it is.
+     *
+     * @return null if it isn't due on [due].
+     */
+    fun doneEarly(item: Item, checklist: Checklist, due: LocalDate, now: LocalDateTime, savedAt: Instant, turn: String? = null): Occurrence? {
+        val schedule = scheduleOf(item, checklist) ?: return null
+        if (dueBetween(item, checklist, due, due).isEmpty()) return null
+        return newRow(item, checklist, schedule, due, RowState(savedAt)).copy(outcome = Outcome.DONE, doneAt = now, procedureId = turn)
     }
 
     /** The days an item is due, whether from its own repeat or its routine's. */
@@ -155,7 +165,8 @@ class ScheduleEngine(val settings: DaySettings = DaySettings()) {
             // For a past day we know it was done, but not when.
             doneAt = if (outcome == Outcome.DONE && !correction) now else null,
             editedLater = correction,
-            state = RowState(savedAt),
+            // Unticked before its day, it goes, and comes back when it is due.
+            state = RowState(savedAt, deletedAt = savedAt.takeIf { outcome == Outcome.OPEN && occurrence.dueDate > dayOf(now) }),
         )
     }
 

@@ -7,6 +7,7 @@ import io.github.byturns.app.schedule.RotationQueue
 import io.github.byturns.app.schedule.ScheduleEngine
 import java.time.DayOfWeek
 import java.time.LocalTime
+import java.time.LocalDate
 import java.time.ZonedDateTime
 
 /** Runs the schedule engine over the database. Each change is saved whole or not at all. */
@@ -22,11 +23,12 @@ class HistoryKeeper(private val db: ByturnsDatabase) {
         val turns = lists.rotations().associate { it.id to RotationQueue.current(lists.allEntries(it.id), it.currentEntryId)?.procedureId }
         val unsettled = history.unsettled().groupBy { it.itemId }
         val latest = history.latestDueDates().associate { it.itemId to it.dueDate }
+        val early = history.doneEarly().groupBy({ it.itemId }, { it.dueDate })
 
         val changed = lists.items().flatMap { item ->
             engine.bringUpToDate(
                 item, checklists.getValue(item.checklistId), pauses,
-                ItemHistory(unsettled[item.id].orEmpty(), latest[item.id]),
+                ItemHistory(unsettled[item.id].orEmpty(), latest[item.id], early[item.id].orEmpty().toSet()),
                 now.toLocalDateTime(), now.toInstant(), item.opensRotationId?.let(turns::get),
             )
         }
@@ -39,13 +41,29 @@ class HistoryKeeper(private val db: ByturnsDatabase) {
             val before = requireNotNull(history.byId(occurrenceId)) { "No occurrence $occurrenceId" }
             val item = requireNotNull(lists.item(before.itemId))
             val after = engine().mark(before, item, outcome, now.toLocalDateTime(), now.toInstant())
-            history.save(listOf(after))
+            save(after, before.outcome, item, now)
+        }
+    }
 
-            val rotation = item.opensRotationId?.let { lists.rotation(it) } ?: return@withTransaction
-            val turn = RotationQueue.turnAfter(lists.allEntries(rotation.id), rotation.currentEntryId, after, before.outcome)
-            if (turn?.id != rotation.currentEntryId) {
-                lists.save(rotation.copy(currentEntryId = turn?.id, state = rotation.state.copy(changedAt = now.toInstant())))
-            }
+    /** Ticks an item before its day. If its day has come after all, this is an ordinary tick. */
+    suspend fun markEarly(itemId: String, due: LocalDate, now: ZonedDateTime) {
+        db.withTransaction {
+            val id = Occurrence.idFor(itemId, due)
+            if (history.byId(id) != null) return@withTransaction mark(id, Outcome.DONE, now)
+            val item = requireNotNull(lists.item(itemId))
+            val checklist = requireNotNull(lists.checklist(item.checklistId))
+            val turn = item.opensRotationId?.let { lists.rotation(it) }?.let { RotationQueue.current(lists.allEntries(it.id), it.currentEntryId)?.procedureId }
+            val row = engine().doneEarly(item, checklist, due, now.toLocalDateTime(), now.toInstant(), turn) ?: return@withTransaction
+            save(row, Outcome.OPEN, item, now)
+        }
+    }
+
+    private suspend fun save(after: Occurrence, before: Outcome, item: Item, now: ZonedDateTime) {
+        history.save(listOf(after))
+        val rotation = item.opensRotationId?.let { lists.rotation(it) } ?: return
+        val turn = RotationQueue.turnAfter(lists.allEntries(rotation.id), rotation.currentEntryId, after, before)
+        if (turn?.id != rotation.currentEntryId) {
+            lists.save(rotation.copy(currentEntryId = turn?.id, state = rotation.state.copy(changedAt = now.toInstant())))
         }
     }
 

@@ -61,8 +61,9 @@ class TimeViewsTest {
         val day = Day(engine, date, now.toLocalDateTime())
         val lists = store.lists.watchChecklists().first()
         val items = store.lists.watchItems().first()
-        val today = todayState(day, lists, items, store.history.watchToday(date, engine.dayStart(date)).first())
-        return today to weekState(day, lists, items, today)
+        val rows = store.history.watchToday(date, engine.dayStart(date)).first()
+        val today = todayState(day, lists, items, rows)
+        return today to weekState(day, lists, items, rows, today)
     }
 
     private fun List<ListGroup>.names() = flatMap { group -> group.rows.map { it.item.id } }
@@ -139,6 +140,85 @@ class TimeViewsTest {
         toggle("morning", "chores")
         assertEquals(emptySet<String>(), collapsed())
         assertEquals(listOf("council tax"), open("2027-01-04T11:00Z").first.overdue.map { it.item.id })
+    }
+
+    private fun WeekState.row(id: String, day: String) = days.first { it.day.toString() == day }.groups.flatMap { it.rows }.first { it.item.id == id }
+    private suspend fun saved(id: String) = store.history.forItem(id).map { it.dueDate.toString() to it.outcome }
+
+    @Test fun onlyTheNextOneCanBeTickedEarly() = runTest {
+        make()
+        item("plants", "FREQ=WEEKLY;BYDAY=MO,WE,FR")
+        suspend fun early() = open("2027-01-04T10:00Z").second.let { week -> listOf("2027-01-06", "2027-01-08").map { week.row("plants", it).earlyDue != null } }
+        // Monday's comes first.
+        assertEquals(listOf(false, false), early())
+        tick("plants")
+        assertEquals(listOf(true, false), early())
+        store.markEarly("plants", LocalDate.parse("2027-01-06"))
+        assertEquals(listOf(false, true), early())
+        val (today, week) = open("2027-01-04T10:01Z")
+        assertTrue(week.row("plants", "2027-01-06").isDone)
+        // A routine is done on its day.
+        assertFalse(week.row("weigh in", "2027-01-07").canTick)
+        // Done today, but it belongs to Wednesday.
+        assertEquals(1, today.due.names().count { it == "plants" })
+        assertFalse("plants" in today.stillOpen.names())
+    }
+
+    @Test fun anEarlyTickLeavesTheScheduleAlone() = runTest {
+        make()
+        open("2027-01-04T10:00Z")
+        store.markEarly("bins", LocalDate.parse("2027-01-05"))
+        val (tuesday) = open("2027-01-05T10:00Z")
+        val bins = tuesday.due.flatMap { it.rows }.first { it.item.id == "bins" }
+        assertTrue(bins.isDone)
+        assertEquals("2027-01-04", bins.occurrence!!.doneAt!!.toLocalDate().toString())
+        open("2027-01-12T10:00Z")
+        assertEquals(listOf("2027-01-05" to Outcome.DONE, "2027-01-12" to Outcome.OPEN), saved("bins").takeLast(2))
+    }
+
+    @Test fun untickingEarlyMakesItDueAgainOnItsDay() = runTest {
+        make()
+        open("2027-01-04T10:00Z")
+        store.markEarly("bins", LocalDate.parse("2027-01-05"))
+        store.mark(store.history.forItem("bins").last().id, Outcome.OPEN)
+        val (monday, week) = open("2027-01-04T10:01Z")
+        assertFalse("bins" in monday.stillOpen.names())
+        assertEquals(LocalDate.parse("2027-01-05"), week.row("bins", "2027-01-05").earlyDue)
+        open("2027-01-05T10:00Z")
+        assertEquals("2027-01-05" to Outcome.OPEN, saved("bins").last())
+    }
+
+    @Test fun anEarlyTickCanBeUndoneAndRedone() = runTest {
+        make()
+        open("2027-01-04T10:00Z")
+        val before = saved("bins")
+        store.markEarly("bins", LocalDate.parse("2027-01-05"))
+        store.undo()
+        assertEquals(before, saved("bins"))
+        store.redo()
+        assertEquals(before + ("2027-01-05" to Outcome.DONE), saved("bins"))
+        store.undo()
+        open("2027-01-05T10:00Z")
+        assertEquals("2027-01-05" to Outcome.OPEN, saved("bins").last())
+    }
+
+    @Test fun aNewRepeatAfterAnEarlyTickSkipsNoDays() = runTest {
+        make()
+        item("post", "FREQ=WEEKLY;BYDAY=FR")
+        open("2027-01-04T10:00Z")
+        store.markEarly("post", LocalDate.parse("2027-01-08"))
+        store.saveItem(store.lists.item("post")!!.let { it.copy(schedule = it.schedule.copy(rule = "FREQ=DAILY")) })
+        open("2027-01-09T10:00Z")
+        val days = saved("post").filter { it.first >= "2027-01-04" }
+        assertEquals((4..9).map { "2027-01-0$it" }, days.map { it.first })
+        assertEquals(Outcome.DONE, days.first { it.first == "2027-01-08" }.second)
+    }
+
+    @Test fun thePromptIsTheFirstLineOfTheNote() = runTest {
+        list("chores"); item("bins", "FREQ=DAILY")
+        val bins = store.lists.item("bins")!!
+        assertEquals("Use the blue bags", bins.copy(note = "\n  Use the blue bags \nThe brown ones are for the garden").prompt)
+        assertEquals(null, bins.copy(note = "  ").prompt)
     }
 
     @Test fun onlyWhatWasDoneBeforeThisVisitIsFolded() = runTest {
