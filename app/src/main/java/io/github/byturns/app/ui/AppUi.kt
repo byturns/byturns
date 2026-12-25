@@ -73,6 +73,7 @@ class Navigator(start: List<String>) {
         const val WEEK = "week"
         const val LISTS = "lists"
         const val SETTINGS = "settings"
+        const val BACKUPS = "backups"
         const val REORDER_LISTS = "reorderLists"
         val Saver = listSaver<Navigator, String>({ it.stack.toList() }, ::Navigator)
     }
@@ -148,6 +149,7 @@ fun AppUi(model: AppViewModel) {
                     "history" -> HistoryScreen(id, model, nav)
                     "newItem" -> EditItemScreen(null, id.ifEmpty { null }, model, nav, undo)
                     Navigator.REORDER_LISTS -> ReorderListsScreen(model, nav)
+                    Navigator.BACKUPS -> BackupScreen(model, nav)
                     Navigator.SETTINGS -> SettingsScreen(look, model, nav)
                 }
             }

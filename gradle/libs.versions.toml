@@ -7,6 +7,7 @@ lifecycle = "2.10.0"
 reorderable = "3.1.0"
 activityCompose = "1.13.1"
 room = "2.8.5"
+work = "2.12.0"
 libRecur = "0.17.1"
 coroutines = "1.11.0"
 junit = "4.13.2"
@@ -25,6 +26,7 @@ androidx-room-testing = { module = "androidx.room:room-testing", version.ref = "
 androidx-test-core = { module = "androidx.test:core", version.ref = "testCore" }
 androidx-test-runner = { module = "androidx.test:runner", version.ref = "testCore" }
 kotlinx-coroutines-test = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-test", version.ref = "coroutines" }
+androidx-work-runtime = { module = "androidx.work:work-runtime", version.ref = "work" }
 lib-recur = { module = "org.dmfs:lib-recur", version.ref = "libRecur" }
 junit = { module = "junit:junit", version.ref = "junit" }
 reorderable = { module = "sh.calvin.reorderable:reorderable", version.ref = "reorderable" }

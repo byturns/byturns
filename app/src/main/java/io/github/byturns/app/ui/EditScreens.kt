@@ -248,6 +248,9 @@ fun SettingsScreen(look: Look, model: AppViewModel, nav: Navigator) = Scaffold(t
         if (android.os.Build.VERSION.SDK_INT >= 31) {
             SwitchRow(R.string.wallpaper_colours, R.string.wallpaper_colours_note, look.wallpaperColours) { save(AppViewModel.WALLPAPER_COLOURS, it.toString()) }
         }
+        FieldLabel(R.string.your_data)
+        val backups by model.backups.state.collectAsStateWithLifecycle()
+        ValueRow(R.string.backups, stringResource(if (backups.failed) R.string.backup_failed else if (backups.folder == null) R.string.backups_off else R.string.backups_note)) { nav.open(Navigator.BACKUPS) }
         val days = model.today.collectAsStateWithLifecycle().value?.engine?.settings ?: return@Column
         FieldLabel(R.string.days_and_weeks)
         // Any time at all: someone on night shifts may start their day in the afternoon.
@@ -296,7 +299,7 @@ private fun NameField(@StringRes label: Int, value: String, isNew: Boolean, onCh
 }
 
 @Composable
-private fun FieldLabel(@StringRes label: Int) =
+internal fun FieldLabel(@StringRes label: Int) =
     Text(stringResource(label), Modifier.padding(top = 16.dp, bottom = 4.dp), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
 
 @Composable
@@ -323,7 +326,7 @@ private fun SwitchRow(@StringRes title: Int, @StringRes note: Int, on: Boolean, 
 
 /** A row that shows its value, and opens a list of choices. */
 @Composable
-private fun <T> Choice(@StringRes label: Int, value: String, choices: List<Pair<T, String>>, inWords: String? = null, onChoose: (T) -> Unit) {
+internal fun <T> Choice(@StringRes label: Int, value: String, choices: List<Pair<T, String>>, inWords: String? = null, onChoose: (T) -> Unit) {
     var open by remember { mutableStateOf(false) }
     ValueRow(label, inWords ?: value) { open = true }
     if (open) AlertDialog(
@@ -335,7 +338,7 @@ private fun <T> Choice(@StringRes label: Int, value: String, choices: List<Pair<
 }
 
 @Composable
-private fun ValueRow(@StringRes label: Int, value: String, onClick: () -> Unit) = Column(
+internal fun ValueRow(@StringRes label: Int, value: String, onClick: () -> Unit) = Column(
     Modifier.fillMaxWidth().heightIn(min = 56.dp).clickable(role = Role.Button, onClick = onClick).padding(vertical = 8.dp), Arrangement.Center,
 ) {
     Text(stringResource(label), style = MaterialTheme.typography.bodyLarge)
