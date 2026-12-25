@@ -336,7 +336,7 @@ internal fun FieldLabel(@StringRes label: Int) =
     Text(stringResource(label), Modifier.padding(top = 16.dp, bottom = 4.dp), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
 
 @Composable
-private fun RadioRow(label: String, selected: Boolean, note: String? = null, onSelect: () -> Unit) = Row(
+internal fun RadioRow(label: String, selected: Boolean, note: String? = null, onSelect: () -> Unit) = Row(
     Modifier.fillMaxWidth().heightIn(min = 48.dp).selectable(selected, role = Role.RadioButton, onClick = onSelect), verticalAlignment = Alignment.CenterVertically,
 ) {
     RadioButton(selected, null, Modifier.padding(horizontal = 12.dp))
@@ -446,12 +446,18 @@ private fun <T> Set<T>.toggle(choice: T) = (if (choice in this) this - choice el
 
 /** "Every 2 weeks", with buttons for fewer and more. */
 @Composable
-private fun EveryRow(@PluralsRes unit: Int, form: ScheduleForm, least: Int = 1) = Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+private fun EveryRow(@PluralsRes unit: Int, form: ScheduleForm, least: Int = 1) {
     val every = form.pattern.every
-    Text(pluralStringResource(unit, every, every), Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
-    val (fewer, more) = stringResource(R.string.less_often_apart) to stringResource(R.string.more_often_apart)
-    TextButton({ form.pattern = form.pattern.copy(every = every - 1) }, Modifier.semantics { contentDescription = fewer }, enabled = every > least) { Text("\u2212", style = MaterialTheme.typography.titleLarge) }
-    TextButton({ form.pattern = form.pattern.copy(every = every + 1) }, Modifier.semantics { contentDescription = more }, enabled = every < 99) { Text("+", style = MaterialTheme.typography.titleLarge) }
+    PlusMinusRow(pluralStringResource(unit, every, every), R.string.less_often_apart, R.string.more_often_apart, every, least..99) { form.pattern = form.pattern.copy(every = it) }
+}
+
+/** A number in words, with buttons for one fewer and one more. The labels are for screen readers. */
+@Composable
+internal fun PlusMinusRow(inWords: String, @StringRes fewerLabel: Int, @StringRes moreLabel: Int, value: Int, range: IntRange, onChange: (Int) -> Unit) = Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+    Text(inWords, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+    val (fewer, more) = stringResource(fewerLabel) to stringResource(moreLabel)
+    TextButton({ onChange(value - 1) }, Modifier.semantics { contentDescription = fewer }, enabled = value > range.first) { Text("\u2212", style = MaterialTheme.typography.titleLarge) }
+    TextButton({ onChange(value + 1) }, Modifier.semantics { contentDescription = more }, enabled = value < range.last) { Text("+", style = MaterialTheme.typography.titleLarge) }
 }
 
 /** Only today or later can be chosen: an earlier first day would fill the days since with "not done". */

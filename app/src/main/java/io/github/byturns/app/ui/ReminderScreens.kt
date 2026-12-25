@@ -15,23 +15,35 @@ import androidx.activity.result.contract.ActivityResultContracts.StartActivityFo
 import androidx.annotation.RequiresApi
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TimeInput
+import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -71,26 +83,71 @@ private fun minutesInWords(res: Resources, minutes: Int) = when {
     else -> res.getQuantityString(R.plurals.remind_minutes_before, minutes, minutes)
 }
 
-/** Every item starts with none, so a long routine doesn't remind for each of its items. */
+/** The choices most reminders need. The rest are behind "Choose when". */
+internal fun usualReminders(hasTime: Boolean) = listOf(Reminder()) +
+    (if (hasTime) listOf(0, 30, 60).map { Reminder(minutesBefore = it) } else emptyList()) +
+    Reminder(daysBefore = 0, time = LocalTime.of(8, 0)) + Reminder(daysBefore = 1, time = LocalTime.of(19, 0))
+
+/** One row and one pop-up. Every item starts with no reminder, so a long routine doesn't remind for each of its items. */
 @Composable
 internal fun ReminderField(reminder: Reminder, hasTime: Boolean, onChange: (Reminder) -> Unit) {
+    var open by rememberSaveable { mutableStateOf(false) }
+    var choosing by rememberSaveable { mutableStateOf(false) }
+    ValueRow(R.string.reminder, reminder.inWords(hasTime)) { open = true }
+    if (open) AlertDialog(
+        { open = false },
+        title = { Text(stringResource(R.string.reminder)) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                val usual = usualReminders(hasTime)
+                for (choice in usual) RadioRow(choice.inWords(hasTime), choice == reminder) { onChange(choice); open = false }
+                val own = reminder.takeUnless { it in usual }
+                RadioRow(stringResource(R.string.choose_when), own != null, own?.inWords(hasTime)) { open = false; choosing = true }
+            }
+        },
+        confirmButton = { TextButton({ open = false }) { Text(stringResource(R.string.cancel)) } },
+    )
+    if (choosing) ChooseWhen(reminder, hasTime, { choosing = false }, onChange)
+}
+
+private const val MOST_DAYS = 30
+private const val MOST_MINUTES = 24 * 60
+
+/** The day and the time together, or how long before the item's time. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ChooseWhen(reminder: Reminder, hasTime: Boolean, onClose: () -> Unit, onChange: (Reminder) -> Unit) {
+    var beforeTime by rememberSaveable { mutableStateOf(hasTime && reminder.minutesBefore != null) }
+    var minutes by rememberSaveable { mutableStateOf((reminder.minutesBefore?.takeIf { it > 0 } ?: 15).toString()) }
+    var days by rememberSaveable { mutableIntStateOf(reminder.daysBefore ?: 1) }
+    val time = reminder.time ?: LocalTime.of(19, 0)
+    val picker = rememberTimePickerState(time.hour, time.minute)
+    val chosen = if (beforeTime) minutes.toIntOrNull()?.takeIf { it in 0..MOST_MINUTES }?.let { Reminder(minutesBefore = it) } else Reminder(daysBefore = days, time = LocalTime.of(picker.hour, picker.minute))
     val res = LocalContext.current.resources
-    val time = reminder.time
-    val days = reminder.daysBefore ?: 0
-    val choices = buildList {
-        add(Reminder() to stringResource(R.string.no_reminder))
-        if (hasTime) for (minutes in (setOf(0, 10, 30, 60) + setOfNotNull(reminder.minutesBefore)).sorted()) add(Reminder(minutesBefore = minutes) to minutesInWords(res, minutes))
-        for (day in (setOf(0, 1, 2, 3, 7) + days).sorted()) {
-            val at = time?.takeIf { day == days } ?: LocalTime.of(if (day == 0) 8 else 19, 0)
-            add(Reminder(daysBefore = day, time = at) to stringResource(R.string.with_time, daysInWords(res, day), clock(at)))
-        }
-    }
-    Choice(R.string.reminder, reminder.inWords(hasTime), choices, onChoose = onChange)
-    if (time != null) {
-        var open by remember { mutableStateOf(false) }
-        ValueRow(R.string.remind_at, clock(time)) { open = true }
-        if (open) ClockDialog(R.string.remind_at, time, { open = false }) { onChange(reminder.copy(time = it)) }
-    }
+    AlertDialog(
+        onClose,
+        title = { Text(stringResource(R.string.remind_me)) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                if (hasTime) SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(bottom = 16.dp)) {
+                    for ((i, choice) in listOf(false to R.string.at_set_time, true to R.string.before_its_time).withIndex()) {
+                        SegmentedButton(beforeTime == choice.first, { beforeTime = choice.first }, SegmentedButtonDefaults.itemShape(i, 2)) { Text(stringResource(choice.second)) }
+                    }
+                }
+                if (beforeTime) {
+                    OutlinedTextField(
+                        minutes, { minutes = it.filter(Char::isDigit).take(4) }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.minutes_before)) },
+                        supportingText = { Text(stringResource(R.string.up_to_a_day)) }, isError = chosen == null, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    )
+                } else {
+                    PlusMinusRow(daysInWords(res, days), R.string.fewer_days, R.string.more_days, days, 0..MOST_DAYS) { days = it }
+                    TimeInput(picker, Modifier.padding(top = 16.dp))
+                }
+            }
+        },
+        confirmButton = { TextButton({ chosen?.let(onChange); onClose() }, enabled = chosen != null) { Text(stringResource(R.string.ok)) } },
+        dismissButton = { TextButton(onClose) { Text(stringResource(R.string.cancel)) } },
+    )
 }
 
 /** Read again whenever the app comes back to the screen, as it may have changed in the phone's settings. */
