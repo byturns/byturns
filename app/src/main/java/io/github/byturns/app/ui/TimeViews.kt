@@ -73,7 +73,7 @@ fun todayState(day: Day, lists: List<Checklist>, items: List<Item>, rows: List<O
     val weekStart = day.engine.weekStart(day.today)
     val nextWeek = day.engine.dayStart(weekStart.plusDays(7))
     val live = lists.map { it.id }.toSet()
-    val shown = rows.filter { it.outcome != Outcome.PAUSED }
+    val shown = rows.filter { it.outcome != Outcome.PAUSED && it.outcome != Outcome.SKIPPED }
         .mapNotNull { row -> byId[row.itemId]?.let { ItemRow(it, row, day.engine.isOverdue(it, row, day.now)) } }
         // One done ahead of its day belongs to that day, on This week.
         .filter { it.item.checklistId in live && it.occurrence!!.dueDate <= day.today }

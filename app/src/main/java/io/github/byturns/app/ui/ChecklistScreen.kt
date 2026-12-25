@@ -46,6 +46,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.byturns.app.R
 import io.github.byturns.app.data.Item
+import io.github.byturns.app.data.Outcome
 import io.github.byturns.app.data.RowState
 import io.github.byturns.app.data.Section
 import sh.calvin.reorderable.ReorderableItem
@@ -101,7 +102,7 @@ private fun Items(state: ChecklistState, model: AppViewModel, nav: Navigator, mo
         item("progress", "progress") { Progress(state) }
         for ((section, rows) in state.groups) {
             if (section != null) item(section.id, "header") {
-                val due = rows.filter { it.occurrence != null }
+                val due = rows.filter { it.occurrence != null && it.occurrence.outcome != Outcome.SKIPPED }
                 GroupHeader(section.name, stringResource(R.string.progress, due.count { it.isDone }, due.size), Modifier.clickable { onSection(section) })
             }
             if (rows.size > LONG_SECTION) item("hint" + section?.id, "hint") {
@@ -111,7 +112,7 @@ private fun Items(state: ChecklistState, model: AppViewModel, nav: Navigator, mo
                 )
             }
             items(rows, { it.item.id }, { "item" }) { row ->
-                ItemLine(row, aboutInList(row, state.checklist, state.today, details), { model.tick(row) }, { nav.open("editItem/${row.item.id}") }, showHistory = true)
+                ItemLine(row, aboutInList(row, state.checklist, state.today, details), { model.tick(row) }, { nav.open("editItem/${row.item.id}") }, onHistory = { nav.open("history/${row.item.id}") })
             }
         }
     }

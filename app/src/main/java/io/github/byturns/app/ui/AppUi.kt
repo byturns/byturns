@@ -143,6 +143,7 @@ fun AppUi(model: AppViewModel) {
                     "list" -> ChecklistScreen(id, model, nav, undo)
                     "editList" -> EditChecklistScreen(id, model, nav, undo)
                     "editItem" -> EditItemScreen(id, null, model, nav, undo)
+                    "history" -> HistoryScreen(id, model, nav)
                     "newItem" -> EditItemScreen(null, id.ifEmpty { null }, model, nav, undo)
                     Navigator.REORDER_LISTS -> ReorderListsScreen(model, nav)
                     Navigator.SETTINGS -> SettingsScreen(look, model, nav)

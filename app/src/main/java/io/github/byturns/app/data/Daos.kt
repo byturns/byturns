@@ -125,6 +125,9 @@ interface OccurrenceDao {
     @Query("SELECT * FROM occurrences WHERE deleted_at IS NULL AND (outcome = 'OPEN' OR due_date >= :today OR done_at >= :dayStart) ORDER BY due_date")
     fun watchToday(today: LocalDate, dayStart: LocalDateTime): Flow<List<Occurrence>>
 
+    @Query("SELECT * FROM occurrences WHERE deleted_at IS NULL AND item_id = :itemId ORDER BY due_date")
+    fun watchItem(itemId: String): Flow<List<Occurrence>>
+
     /** The latest 8 of each item in a checklist: the one now due, and the 7 before it. */
     @Query(
         "SELECT o.* FROM items i JOIN occurrences o ON o.item_id = i.id " +

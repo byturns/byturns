@@ -7,6 +7,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.byturns.app.R
 import io.github.byturns.app.data.Checklist
 import io.github.byturns.app.data.Item
+import io.github.byturns.app.data.Outcome
 import java.time.LocalDate
 
 /** One small line under an item's name. @property status when it is or was due, red if overdue. @property isNote only the start of the note, kept to one line. */
@@ -50,7 +51,7 @@ fun aboutInList(row: ItemRow, list: Checklist, today: LocalDate, details: Boolea
     }
     return About.line(
         when {
-            row.overdue -> status(row, today)
+            row.overdue || row.occurrence?.outcome == Outcome.SKIPPED -> status(row, today)
             row.occurrence == null -> when {
                 once -> schedule.inWords(false)
                 row.nextDue == null -> stringResource(R.string.not_scheduled)
@@ -80,6 +81,7 @@ private fun status(row: ItemRow, day: LocalDate): String? {
     val occurrence = row.occurrence ?: return null
     return when {
         row.overdue -> stringResource(R.string.overdue_since, shortDate(occurrence.dueDate))
+        occurrence.outcome == Outcome.SKIPPED -> stringResource(R.string.outcome_skipped)
         occurrence.doneAt != null && occurrence.doneAt.toLocalDate() < occurrence.dueDate -> stringResource(R.string.done_on, shortDate(occurrence.doneAt.toLocalDate()))
         occurrence.dueDate < day && !row.item.schedule.anyDay -> stringResource(R.string.due_since, shortDate(occurrence.dueDate))
         else -> null

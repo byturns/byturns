@@ -48,7 +48,7 @@ data class SectionGroup(val section: Section?, val rows: List<ItemRow>)
 
 data class ChecklistState(val checklist: Checklist, val today: LocalDate, val groups: List<SectionGroup>) {
     val rows get() = groups.flatMap { it.rows }
-    private val due get() = rows.filter { it.occurrence != null && it.occurrence.outcome != Outcome.PAUSED }
+    private val due get() = rows.filter { it.occurrence != null && it.occurrence.outcome != Outcome.PAUSED && it.occurrence.outcome != Outcome.SKIPPED }
     val total get() = due.size
     val done get() = due.count { it.isDone }
 }
@@ -121,6 +121,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             store.lists.watchItems().map { all -> all.filter { it.checklistId == id } },
             store.history.watchRecent(id),
         ) { list, sections, items, recent -> list?.let { checklistState(day, it, sections, items, recent) } }
+    }.flowOn(Dispatchers.Default)
+
+    fun itemHistory(itemId: String): Flow<HistoryState?> = day.filterNotNull().flatMapLatest { day ->
+        combine(store.lists.watchChecklists(), store.lists.watchItems(), store.history.watchItem(itemId)) { lists, items, rows ->
+            val item = items.find { it.id == itemId }
+            val list = lists.find { it.id == item?.checklistId }
+            if (item == null || list == null) null else HistoryState(item, list, day, rows.associateBy { it.dueDate })
+        }
     }.flowOn(Dispatchers.Default)
 
     fun sections(checklistId: String) = store.lists.watchSections(checklistId)

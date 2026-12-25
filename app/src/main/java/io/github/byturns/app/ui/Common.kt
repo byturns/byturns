@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
@@ -153,7 +154,7 @@ fun GroupHeader(
 @Composable
 fun ItemLine(
     row: ItemRow, about: About, onTick: () -> Unit, onOpen: () -> Unit, modifier: Modifier = Modifier,
-    showHistory: Boolean = false, handle: (@Composable () -> Unit)? = null,
+    onHistory: (() -> Unit)? = null, handle: (@Composable () -> Unit)? = null,
 ) {
     var showNote by remember(row.item.id) { mutableStateOf(false) }
     val quiet = MaterialTheme.colorScheme.onSurfaceVariant
@@ -186,7 +187,10 @@ fun ItemLine(
                 Icon(painterResource(R.drawable.ic_notes), stringResource(if (showNote) R.string.hide_note else R.string.show_note), tint = quiet)
             }
             // Last, so the dots of every row line up.
-            if (showHistory && handle == null && row.lastTimes.isNotEmpty()) LastTimes(row.lastTimes)
+            if (onHistory != null && handle == null && row.lastTimes.isNotEmpty()) Box(
+                Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).clickable(onClickLabel = stringResource(R.string.see_history), role = Role.Button, onClick = onHistory),
+                Alignment.CenterEnd,
+            ) { LastTimes(row.lastTimes) }
             handle?.invoke()
         }
         if (showNote && !about.wholeNote) Text(row.item.note, Modifier.padding(start = 54.dp, end = 18.dp, bottom = 10.dp), style = MaterialTheme.typography.bodyMedium, color = quiet)
@@ -207,7 +211,7 @@ private fun LastTimes(outcomes: List<Outcome>) {
     val counted = outcomes.filter { it == Outcome.DONE || it == Outcome.NOT_DONE }
     val spoken = stringResource(R.string.last_times, counted.count { it == Outcome.DONE }, counted.size)
     val colour = MaterialTheme.colorScheme.onSurfaceVariant
-    Canvas(Modifier.padding(horizontal = 8.dp).size((outcomes.size * 10).dp, 8.dp).clearAndSetSemantics { contentDescription = spoken }) {
+    Canvas(Modifier.padding(horizontal = 8.dp).size((outcomes.size * 10).dp, 8.dp).semantics { contentDescription = spoken }) {
         val radius = 3.dp.toPx()
         outcomes.forEachIndexed { i, outcome ->
             val centre = Offset(5.dp.toPx() + i * 10.dp.toPx(), size.height / 2)
