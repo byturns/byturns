@@ -1,5 +1,6 @@
 package io.github.byturns.app.ui
 
+import android.content.Context
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
 import androidx.annotation.PluralsRes
@@ -38,7 +39,11 @@ import androidx.compose.material3.SelectableDates
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TimeInput
 import androidx.compose.material3.TimePicker
+import androidx.compose.material3.TimePickerDialog
+import androidx.compose.material3.TimePickerDialogDefaults
+import androidx.compose.material3.TimePickerDisplayMode
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
@@ -54,6 +59,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
@@ -62,6 +68,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
+import androidx.core.content.edit
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -71,8 +78,8 @@ import io.github.byturns.app.data.ChecklistKind
 import io.github.byturns.app.data.HistoryKeeper
 import io.github.byturns.app.data.Item
 import io.github.byturns.app.data.Reminder
-import io.github.byturns.app.data.isSet
 import io.github.byturns.app.data.Schedule
+import io.github.byturns.app.data.isSet
 import io.github.byturns.app.data.newId
 import java.time.DayOfWeek
 import java.time.LocalDate
@@ -495,20 +502,27 @@ private fun TimeField(form: ScheduleForm) {
     if (open) ClockDialog(R.string.time, form.time ?: LocalTime.of(9, 0), { open = false }, onClear = { form.time = null }.takeIf { form.time != null }) { form.time = it }
 }
 
+/** A dial, or boxes to type in. It opens with whichever was used last on this phone. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun ClockDialog(@StringRes title: Int, time: LocalTime, onClose: () -> Unit, onClear: (() -> Unit)? = null, onSave: (LocalTime) -> Unit) {
     val picker = rememberTimePickerState(time.hour, time.minute)
-    AlertDialog(
+    val context = LocalContext.current
+    val saved = remember { context.getSharedPreferences("time_picker", Context.MODE_PRIVATE) }
+    var typing by rememberSaveable { mutableStateOf(saved.getBoolean("typing", false)) }
+    TimePickerDialog(
         onClose,
-        title = { Text(stringResource(title)) },
-        text = { TimePicker(picker) },
-        confirmButton = { TextButton({ onSave(LocalTime.of(picker.hour, picker.minute)); onClose() }) { Text(stringResource(R.string.ok)) } },
-        dismissButton = {
-            Row {
-                if (onClear != null) TextButton({ onClear(); onClose() }) { Text(stringResource(R.string.clear_time)) }
-                TextButton(onClose) { Text(stringResource(R.string.cancel)) }
-            }
+        title = { Text(stringResource(title), Modifier.padding(bottom = 16.dp), style = MaterialTheme.typography.titleMedium) },
+        modeToggleButton = {
+            TimePickerDialogDefaults.DisplayModeToggle(
+                onDisplayModeChange = { typing = !typing; saved.edit { putBoolean("typing", typing) } },
+                displayMode = if (typing) TimePickerDisplayMode.Input else TimePickerDisplayMode.Picker,
+            )
         },
-    )
+        confirmButton = { TextButton({ onSave(LocalTime.of(picker.hour, picker.minute)); onClose() }) { Text(stringResource(R.string.ok)) } },
+        dismissButton = { TextButton(onClose) { Text(stringResource(R.string.cancel)) } },
+    ) {
+        if (typing) TimeInput(picker) else TimePicker(picker)
+        if (onClear != null) TextButton({ onClear(); onClose() }) { Text(stringResource(R.string.clear_time)) }
+    }
 }
