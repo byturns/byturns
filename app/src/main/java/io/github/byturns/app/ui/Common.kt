@@ -182,14 +182,14 @@ fun ItemLine(
                     )
                 }
             }
-            if (row.item.note.isNotEmpty() && handle == null) IconButton({ showNote = !showNote }) {
+            if (row.item.note.isNotEmpty() && !about.wholeNote && handle == null) IconButton({ showNote = !showNote }) {
                 Icon(painterResource(R.drawable.ic_notes), stringResource(if (showNote) R.string.hide_note else R.string.show_note), tint = quiet)
             }
             // Last, so the dots of every row line up.
             if (showHistory && handle == null && row.lastTimes.isNotEmpty()) LastTimes(row.lastTimes)
             handle?.invoke()
         }
-        if (showNote) Text(row.item.note, Modifier.padding(start = 54.dp, end = 18.dp, bottom = 10.dp), style = MaterialTheme.typography.bodyMedium, color = quiet)
+        if (showNote && !about.wholeNote) Text(row.item.note, Modifier.padding(start = 54.dp, end = 18.dp, bottom = 10.dp), style = MaterialTheme.typography.bodyMedium, color = quiet)
         HorizontalDivider(Modifier.padding(horizontal = sideMargin), color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
     }
 }

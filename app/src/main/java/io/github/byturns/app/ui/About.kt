@@ -9,11 +9,11 @@ import io.github.byturns.app.data.Checklist
 import io.github.byturns.app.data.Item
 import java.time.LocalDate
 
-/** One small line under an item's name. @property status when it is or was due, red if overdue. */
+/** One small line under an item's name. @property status when it is or was due, red if overdue. @property isNote only the start of the note, kept to one line. */
 data class AboutLine(val status: String? = null, val text: String? = null, val isNote: Boolean = false)
 
-/** What is shown under an item's name. */
-class About(val lines: List<AboutLine>) {
+/** What is shown under an item's name. @property wholeNote true if that includes all of the note, so it needs no button. */
+class About(val lines: List<AboutLine>, val wholeNote: Boolean = false) {
     companion object {
         /** [status] and the start of the note share a line. */
         fun line(status: String?, note: String?) = About(if (status == null && note == null) emptyList() else listOf(AboutLine(status, note, note != null)))
@@ -69,9 +69,10 @@ fun aboutInList(row: ItemRow, list: Checklist, today: LocalDate, details: Boolea
 private fun everything(row: ItemRow, list: Checklist, status: String?) = About(
     listOfNotNull(
         status?.let { AboutLine(status = it) },
-        row.item.prompt?.let { AboutLine(text = it, isNote = true) },
+        row.item.note.trim().takeIf { it.isNotEmpty() }?.let { AboutLine(text = it) },
         AboutLine(text = row.item.schedule.inWords(list.isRoutine)),
     ),
+    wholeNote = true,
 )
 
 @Composable
