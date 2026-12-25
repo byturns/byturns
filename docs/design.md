@@ -21,7 +21,7 @@ How Byturns looks and behaves in its first version. It follows [Material 3](http
 | Tab | What it shows | From |
 |---|---|---|
 | Today (home) | Overdue, due today, then "Still open this week" | First slice |
-| This week | "Any day", then each day with something due | First slice |
+| This week | "Any day" (which includes what is still open from earlier days), today and each later day with something due, then what is due every day, as one line per list | First slice |
 | Lists | Every checklist and its kind | First slice |
 | Review | Stats, and items that keep slipping | Version 0.1; hidden until then |
 

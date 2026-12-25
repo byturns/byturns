@@ -67,6 +67,7 @@ class Navigator(start: List<String>) {
 
     companion object {
         const val TODAY = "today"
+        const val WEEK = "week"
         const val LISTS = "lists"
         const val SETTINGS = "settings"
         const val REORDER_LISTS = "reorderLists"
@@ -137,7 +138,7 @@ fun AppUi(model: AppViewModel) {
                 val place = visit.substringBefore('#')
                 val id = place.substringAfter('/', "")
                 when (place.substringBefore('/')) {
-                    Navigator.TODAY, Navigator.LISTS -> Tabs(place, model, nav, undo)
+                    Navigator.TODAY, Navigator.WEEK, Navigator.LISTS -> Tabs(place, model, nav, undo)
                     "list" -> ChecklistScreen(id, model, nav, undo)
                     "editList" -> EditChecklistScreen(id, model, nav, undo)
                     "editItem" -> EditItemScreen(id, null, model, nav, undo)
@@ -154,6 +155,7 @@ private class Tab(val place: String, @param:StringRes val label: Int, val icon: 
 
 private val tabs = listOf(
     Tab(Navigator.TODAY, R.string.today, R.drawable.ic_check_circle),
+    Tab(Navigator.WEEK, R.string.this_week, R.drawable.ic_date_range),
     Tab(Navigator.LISTS, R.string.lists, R.drawable.ic_list_alt),
 )
 
@@ -164,8 +166,7 @@ private fun Tabs(place: String, model: AppViewModel, nav: Navigator, undo: UndoB
     var adding by remember { mutableStateOf(false) }
     Scaffold(
         topBar = { 
-            if (place == Navigator.TODAY) TabBar(R.string.today, model, nav)
-            else if (lists.orEmpty().size < 2) TabBar(R.string.lists, model, nav)
+            if (place != Navigator.LISTS || lists.orEmpty().size < 2) TabBar(tabs.first { it.place == place }.label, model, nav)
             else TabBar(R.string.lists, model, nav, R.string.reorder_lists to { nav.open(Navigator.REORDER_LISTS) })
         },
         bottomBar = {
@@ -185,8 +186,11 @@ private fun Tabs(place: String, model: AppViewModel, nav: Navigator, undo: UndoB
         },
         snackbarHost = { SnackbarHost(undo.host) },
     ) { padding ->
-        if (place == Navigator.TODAY) TodayScreen(model, nav, Modifier.padding(padding))
-        else ListsScreen(model, nav, Modifier.padding(padding))
+        when (place) {
+            Navigator.TODAY -> TodayScreen(model, nav, Modifier.padding(padding))
+            Navigator.WEEK -> WeekScreen(model, nav, Modifier.padding(padding))
+            else -> ListsScreen(model, nav, Modifier.padding(padding))
+        }
     }
     if (adding) ModalBottomSheet({ adding = false }) {
         SheetRow(R.string.new_item) { adding = false; nav.open("newItem") }

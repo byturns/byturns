@@ -4,6 +4,7 @@
 
     <!-- Bottom bar and general -->
     <string name="today">Today</string>
+    <string name="this_week">This week</string>
     <string name="lists">Lists</string>
     <string name="add">Add</string>
     <string name="back">Back</string>
@@ -18,6 +19,13 @@
 
     <!-- Today -->
     <string name="today_empty">Nothing due today.</string>
+    <string name="week_empty">Nothing left to do this week.</string>
+    <string name="still_open">Still open this week</string>
+    <string name="any_day">Any day</string>
+    <!-- "Fri 25 Dec · Today" -->
+    <string name="date_today">%1$s · Today</string>
+    <string name="done_folded">%1$d done. Show</string>
+    <string name="done_shown">%1$d done. Hide</string>
     <string name="see_lists">See your lists</string>
     <string name="overdue_since">Overdue since %1$s</string>
     <string name="due_since">Due %1$s</string>
