@@ -75,15 +75,16 @@ fun LazyListScope.overdueRows(rows: List<ItemRow>, lists: Map<String, Checklist>
  * Each checklist's name, what is due from it, then one line for what is done. A collapsed one is only its name and count.
  *
  * @param section keeps the keys apart, as a checklist can be in several.
+ * @param collapsed whether the checklist with this ID is, in this section.
  */
 fun LazyListScope.dueRows(
-    section: String, groups: List<ListGroup>, day: LocalDate, folding: Folding, collapsed: Set<String>, onCollapse: (String) -> Unit,
+    section: String, groups: List<ListGroup>, day: LocalDate, folding: Folding, collapsed: (String) -> Boolean, onCollapse: (String) -> Unit,
     model: AppViewModel, nav: Navigator,
 ) {
     for (group in groups) {
         val key = "$section/${group.checklist.id}"
         val coming = group.rows.all { it.occurrence == null }
-        val isCollapsed = group.checklist.id in collapsed
+        val isCollapsed = collapsed(group.checklist.id)
         item(key, "header") {
             val progress = when {
                 !coming -> stringResource(R.string.progress, group.done, group.rows.size)

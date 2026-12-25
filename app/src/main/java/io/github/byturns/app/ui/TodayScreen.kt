@@ -28,8 +28,8 @@ fun TodayScreen(model: AppViewModel, nav: Navigator, modifier: Modifier) {
     val folding = rememberFolding(state.due + state.stillOpen)
     LazyColumn(modifier.fillMaxSize(), contentPadding = listPadding) {
         overdueRows(state.overdue, state.lists, state.today, model, nav)
-        dueRows("today", state.due, state.today, folding, collapsed, onCollapse, model, nav)
+        dueRows("today", state.due, state.today, folding, collapsed::contains, onCollapse, model, nav)
         if (state.stillOpen.isNotEmpty()) sectionHeading("open", R.string.still_open)
-        dueRows("open", state.stillOpen, state.today, folding, collapsed, onCollapse, model, nav)
+        dueRows("open", state.stillOpen, state.today, folding, collapsed::contains, onCollapse, model, nav)
     }
 }

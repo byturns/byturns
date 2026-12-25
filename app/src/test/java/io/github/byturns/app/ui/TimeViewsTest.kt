@@ -129,7 +129,9 @@ class TimeViewsTest {
         make()
         val (today, week) = open("2027-01-04T10:00Z")
         assertEquals(setOf("morning", "chores"), today.shownLists)
-        assertEquals(setOf("morning", "chores"), week.shownLists)
+        assertEquals(
+            setOf("any/chores", "2027-01-04/chores", "2027-01-05/chores", "2027-01-07/morning", "2027-01-10/chores"), week.shownLists,
+        )
         suspend fun toggle(vararg ids: String) = store.changeSetting("collapsed_today") { it.toggled(ids.toSet()) }
         suspend fun collapsed() = store.lists.setting("collapsed_today").asCollapsed()
         toggle("chores")
@@ -219,6 +221,33 @@ class TimeViewsTest {
         val bins = store.lists.item("bins")!!
         assertEquals("Use the blue bags", bins.copy(note = "\n  Use the blue bags \nThe brown ones are for the garden").prompt)
         assertEquals(null, bins.copy(note = "  ").prompt)
+    }
+
+    @Test fun aDayCollapsesOnItsOwnUntilItHasPassed() = runTest {
+        val saturday = LocalDate.parse("2027-01-09")
+        val collapsed = "".toggled(setOf(weekKey(saturday, "chores"))).toggled(setOf(weekKey(null, "chores")))
+        assertEquals(setOf("2027-01-09/chores", "any/chores"), collapsed.withoutPastDays(saturday).asCollapsed())
+        assertFalse(weekKey(saturday.plusDays(1), "chores") in collapsed.asCollapsed())
+        assertEquals(setOf("any/chores"), collapsed.withoutPastDays(saturday.plusDays(1)).asCollapsed())
+        // Saved by the version before this one, for the whole week.
+        assertEquals("", "chores".withoutPastDays(saturday))
+    }
+
+    @Test fun anItemCanBeTickedEarlyInItsListIfItIsDueThisWeek() = runTest {
+        make()
+        open("2027-01-08T10:00Z")
+        suspend fun rows(id: String): Map<String, ItemRow> {
+            val engine = store.keeper.engine()
+            val day = Day(engine, engine.dayOf(now.toLocalDateTime()), now.toLocalDateTime())
+            val items = store.lists.items().filter { it.checklistId == id }
+            return checklistState(day, store.lists.checklist(id)!!, emptyList(), items, store.history.watchRecent(id).first()).rows.associateBy { it.item.id }
+        }
+        val sunday = LocalDate.parse("2027-01-10")
+        assertEquals(sunday, rows("chores").getValue("parcel").earlyDue)
+        assertFalse(rows("chores").getValue("birthday").canTick)
+        assertFalse(rows("morning").getValue("weigh in").let { it.occurrence == null && it.canTick })
+        store.markEarly("parcel", sunday)
+        assertTrue(rows("chores").getValue("parcel").isDone)
     }
 
     @Test fun onlyWhatWasDoneBeforeThisVisitIsFolded() = runTest {
