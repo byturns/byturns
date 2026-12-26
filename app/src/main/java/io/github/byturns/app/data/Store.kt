@@ -27,16 +27,19 @@ class Store(private val db: ByturnsDatabase, private val clock: () -> ZonedDateT
         bringUpToDate()
     }
 
-    suspend fun mark(occurrenceId: String, outcome: Outcome) = change(occurrenceId) { now, _ -> keeper.mark(occurrenceId, outcome, now) }
+    suspend fun mark(occurrenceId: String, outcome: Outcome) = markAll(listOf(occurrenceId), outcome)
+
+    /** Gives several the same outcome, as one change to undo. */
+    suspend fun markAll(occurrenceIds: List<String>, outcome: Outcome) = change(occurrenceIds) { now, _ -> occurrenceIds.forEach { keeper.mark(it, outcome, now) } }
 
     /** Ticks an item before the day it is due. */
-    suspend fun markEarly(itemId: String, due: LocalDate) = change(Occurrence.idFor(itemId, due)) { now, _ -> keeper.markEarly(itemId, due, now) }
+    suspend fun markEarly(itemId: String, due: LocalDate) = change(listOf(Occurrence.idFor(itemId, due))) { now, _ -> keeper.markEarly(itemId, due, now) }
 
     /** Saves what became of some steps, by item ID. [Outcome.OPEN] takes an answer back. */
-    suspend fun markSteps(run: Run, outcomes: Map<String, Outcome>) = change(run.id) { now, _ -> keeper.markSteps(run, outcomes, now) }
+    suspend fun markSteps(run: Run, outcomes: Map<String, Outcome>) = change(listOf(run.id)) { now, _ -> keeper.markSteps(run, outcomes, now) }
 
     /** Starts a procedure that isn't due, such as for a second time in a day. */
-    suspend fun start(run: Run) = change(run.id) { now, _ -> runs.save(listOf(run.copy(state = RowState(now.toInstant())))) }
+    suspend fun start(run: Run) = change(listOf(run.id)) { now, _ -> runs.save(listOf(run.copy(state = RowState(now.toInstant())))) }
 
     suspend fun undo() { changes.undo()?.let { putBack(it.before, instead = it.after) } }
     suspend fun redo() { changes.redo()?.let { putBack(it.after, instead = it.before) } }
@@ -163,14 +166,14 @@ class Store(private val db: ByturnsDatabase, private val clock: () -> ZonedDateT
     suspend fun changeSetting(name: String, change: (String) -> String) = db.withTransaction { saveSetting(name, change(lists.setting(name).orEmpty())) }
 
     /** Every change goes through here, so every change can be undone. */
-    private suspend fun change(marking: String? = null, block: suspend (now: ZonedDateTime, today: LocalDate) -> Unit) {
+    private suspend fun change(marking: List<String> = emptyList(), block: suspend (now: ZonedDateTime, today: LocalDate) -> Unit) {
         val change = db.withTransaction {
             val now = now()
             keeper.bringUpToDate(now)
-            val before = snapshot(listOfNotNull(marking))
+            val before = snapshot(marking)
             block(now, keeper.engine().dayOf(now.toLocalDateTime()))
             keeper.bringUpToDate(now)
-            val after = snapshot(before.occurrences.keys + before.runs.keys + listOfNotNull(marking))
+            val after = snapshot(before.occurrences.keys + before.runs.keys + marking)
             Change(before.minus(after), after.minus(before))
         }
         if (change.before != change.after) changes.add(change)

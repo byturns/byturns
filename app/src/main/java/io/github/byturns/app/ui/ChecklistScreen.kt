@@ -78,6 +78,7 @@ fun ChecklistScreen(id: String, occurrenceId: String?, model: AppViewModel, nav:
     var section by remember { mutableStateOf<Section?>(null) }
     val sections = state.groups.mapNotNull { it.section }
     val context = LocalContext.current
+    val today = model.today.collectAsStateWithLifecycle().value
 
     Scaffold(
         topBar = {
@@ -93,6 +94,7 @@ fun ChecklistScreen(id: String, occurrenceId: String?, model: AppViewModel, nav:
                             if (opener == null) null else R.string.edit_opener to { nav.open("editItem/${opener.id}") },
                         ).toTypedArray()
                     } ?: emptyArray()),
+                    *model.markAllChoices(today?.dueIn(id).orEmpty()).toTypedArray(),
                     R.string.edit_checklist to { nav.open("editList/$id") },
                     R.string.add_section to { section = Section(checklistId = id, name = "", position = (sections.maxOfOrNull { it.position } ?: -1) + 1, state = unsaved) },
                     R.string.add_several to { nav.open("addText/$id") },

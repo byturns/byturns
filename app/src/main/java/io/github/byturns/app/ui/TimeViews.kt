@@ -10,6 +10,7 @@ import io.github.byturns.app.data.RotationEntry
 import io.github.byturns.app.data.Run
 import io.github.byturns.app.data.RunKeeper
 import io.github.byturns.app.data.RunStep
+import io.github.byturns.app.data.Store
 import io.github.byturns.app.data.Section
 import io.github.byturns.app.data.StepTime
 import io.github.byturns.app.schedule.RotationQueue
@@ -36,6 +37,9 @@ data class TodayState(
     val hasLists get() = lists.isNotEmpty()
     val isEmpty get() = overdue.isEmpty() && due.isEmpty() && stillOpen.isEmpty()
     val shownLists get() = (due + stillOpen).listIds()
+
+    /** What is due today itself from one list, not what is overdue or can be done on any day. */
+    fun dueIn(listId: String) = due.find { it.checklist.id == listId }?.rows.orEmpty()
 }
 
 data class DayGroup(val day: LocalDate, val groups: List<ListGroup>)
@@ -68,6 +72,15 @@ fun String.withoutPastDays(today: LocalDate) = asCollapsed()
 
 /** What is collapsed on one tab, kept as a setting: checklist IDs on Today, [weekKey]s on This week, with spaces between. */
 fun String?.asCollapsed(): Set<String> = orEmpty().split(' ').filter { it.isNotEmpty() }.toSet()
+
+/**
+ * Opens on Today the lists that something due now was just added to. Left collapsed, only their count would change,
+ * and it would look as if nothing had been added.
+ */
+suspend fun Store.expandToday(added: List<Item>) {
+    val lists = added.filter { item -> history.forItem(item.id).any { it.outcome == Outcome.OPEN } }.map { it.checklistId }.toSet()
+    if (lists.isNotEmpty()) changeSetting(AppViewModel.COLLAPSED_TODAY) { saved -> (saved.asCollapsed() - lists).joinToString(" ") }
+}
 
 /** Collapses [lists], or expands them if all of them are collapsed already. Leaves every other checklist as it is. */
 fun String.toggled(lists: Set<String>): String {

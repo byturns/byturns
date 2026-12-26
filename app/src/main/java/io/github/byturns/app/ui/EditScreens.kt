@@ -176,7 +176,7 @@ fun EditItemScreen(itemId: String?, listId: String?, model: AppViewModel, nav: N
             opensProcedureId = opens?.takeIf { it.startsWith("p/") }?.drop(2), opensRotationId = opens?.takeIf { it.startsWith("r/") }?.drop(2),
         )
         if (reminder.isSet && reminder != base.reminder) model.reminderQuestion.value = ReminderQuestion.NOTIFICATIONS
-        model.launch { model.store.saveItem(item) }
+        model.launch { model.store.saveItem(item); if (old == null) model.store.expandToday(listOf(item)) }
     }
 
     EditScreen(if (old == null) R.string.new_item else R.string.edit_item, old == null, text.isNotBlank(), nav, ::save,
