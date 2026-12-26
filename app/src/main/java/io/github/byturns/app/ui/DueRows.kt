@@ -2,6 +2,8 @@ package io.github.byturns.app.ui
 
 import androidx.annotation.StringRes
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -92,11 +94,17 @@ fun LazyListScope.dueRows(
                 else -> null
             }
             val time = group.checklist.schedule.time?.takeIf { group.checklist.isRoutine }?.let { clock(it) }
-            GroupHeader(
-                group.checklist.name, if (time != null && progress != null) stringResource(R.string.time_and_progress, time, progress) else time ?: progress.orEmpty(),
-                Modifier.clickable { nav.open("list/${group.checklist.id}") }, ListColour.of(group.checklist.colour).color,
-                isCollapsed, { onCollapse(group.checklist.id) },
-            )
+            var menu by remember { mutableStateOf(false) }
+            val choices = model.markAllChoices(group.rows)
+            Box {
+                GroupHeader(
+                    group.checklist.name, if (time != null && progress != null) stringResource(R.string.time_and_progress, time, progress) else time ?: progress.orEmpty(),
+                    // Held with nothing left to mark, it does nothing. With no action for it, holding would count as a tap.
+                    Modifier.combinedClickable(onLongClickLabel = stringResource(R.string.more_choices).takeIf { choices.isNotEmpty() }, onLongClick = { menu = choices.isNotEmpty() }, hapticFeedbackEnabled = choices.isNotEmpty()) { nav.open("list/${group.checklist.id}") }, ListColour.of(group.checklist.colour).color,
+                    isCollapsed, { onCollapse(group.checklist.id) },
+                )
+                ChoicesMenu(menu, { menu = false }, choices, start = 36.dp)
+            }
         }
         if (isCollapsed) continue
         val (folded, shown) = group.rows.partition(folding::isFolded)

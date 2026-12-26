@@ -176,10 +176,10 @@ fun EditItemScreen(itemId: String?, listId: String?, model: AppViewModel, nav: N
             opensProcedureId = opens?.takeIf { it.startsWith("p/") }?.drop(2), opensRotationId = opens?.takeIf { it.startsWith("r/") }?.drop(2),
         )
         if (reminder.isSet && reminder != base.reminder) model.reminderQuestion.value = ReminderQuestion.NOTIFICATIONS
-        model.launch { model.store.saveItem(item) }
+        model.launch { model.store.saveItem(item); if (old == null) model.store.expandToday(listOf(item)) }
     }
 
-    EditScreen(if (old == null) R.string.new_item else R.string.edit_item, old == null, text.isNotBlank(), nav, ::save,
+    EditScreen(if (old == null) R.string.new_item else R.string.edit_item, old == null, text.isNotBlank(), nav, { save() },
         onDelete = old?.let { item -> {
             model.launch { model.store.deleteItem(item.id); undo.show(deleted.format(item.text), model) }
             nav.back()
@@ -246,7 +246,7 @@ fun EditChecklistScreen(id: String, model: AppViewModel, nav: Navigator, undo: U
         model.launch { model.store.saveChecklist(base.copy(name = name.trim().ifEmpty { base.name }, kind = kind, colour = colour, schedule = its)) }
     }
 
-    EditScreen(if (old == null) R.string.new_checklist else R.string.edit_checklist, old == null, name.isNotBlank(), nav, ::save, onAdded = { nav.open("list/$newListId") },
+    EditScreen(if (old == null) R.string.new_checklist else R.string.edit_checklist, old == null, name.isNotBlank(), nav, { save() }, onAdded = { nav.open("list/$newListId") },
         onDelete = old?.let { list -> {
             model.launch { model.store.deleteChecklist(list.id); undo.show(deleted.format(list.name), model) }
             nav.tab(Navigator.LISTS)
@@ -304,6 +304,10 @@ fun SettingsScreen(look: Look, model: AppViewModel, nav: Navigator) = Scaffold(t
 }
 
 /** Changes to something that exists are saved on leaving, as one change to undo. Something new is only kept if it is added. */
+/**
+ * @param onSave a lambda, never a reference such as `::save`. Two references to one local function are equal even when they
+ * hold different values, so Compose would keep the first, and save to the list that was chosen before.
+ */
 @Composable
 private fun EditScreen(
     @StringRes title: Int, isNew: Boolean, canAdd: Boolean, nav: Navigator, onSave: () -> Unit, onDelete: (() -> Unit)?, onAdded: () -> Unit = {},
@@ -319,7 +323,7 @@ private fun EditScreen(
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { if (!isNew && !closed && activity?.isChangingConfigurations != true) onSave() }
     Scaffold(
         topBar = {
-            BackBar(stringResource(title), ::leave) {
+            BackBar(stringResource(title), { leave() }) {
                 if (onDelete != null) TextButton({ close(onDelete) }) { Text(stringResource(R.string.delete), color = MaterialTheme.colorScheme.error) }
                 if (isNew) TextButton({ close { onSave(); nav.back(); onAdded() } }, enabled = canAdd) { Text(stringResource(R.string.add)) }
             }

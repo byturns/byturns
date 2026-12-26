@@ -22,7 +22,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
@@ -61,6 +61,9 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.state.ToggleableState
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.withStyle
@@ -68,6 +71,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.byturns.app.R
@@ -100,10 +105,22 @@ fun MoreMenu(vararg choices: Pair<Int, () -> Unit>) {
     var open by remember { mutableStateOf(false) }
     Box {
         IconButton({ open = true }) { Icon(painterResource(R.drawable.ic_more_vert), stringResource(R.string.more)) }
-        DropdownMenu(open, { open = false }) {
-            for ((label, action) in choices) DropdownMenuItem({ Text(stringResource(label)) }, { open = false; action() })
-        }
+        ChoicesMenu(open, { open = false }, choices.toList())
     }
+}
+
+/** What pressing and holding, or the three dots, offers. */
+@Composable
+fun ChoicesMenu(open: Boolean, onClose: () -> Unit, choices: List<Pair<Int, () -> Unit>>, start: Dp = 0.dp) = DropdownMenu(open, onClose, offset = DpOffset(start, 0.dp)) {
+    for ((label, action) in choices) DropdownMenuItem({ Text(stringResource(label)) }, { onClose(); action() })
+}
+
+/** Marks every row that is still blank. Empty if none is, so nothing is offered that would do nothing. */
+fun AppViewModel.markAllChoices(rows: List<ItemRow>): List<Pair<Int, () -> Unit>> {
+    val blank = rows.mapNotNull { it.occurrence }.filter { it.outcome == Outcome.OPEN }.map { it.id }
+    if (blank.isEmpty()) return emptyList()
+    return listOf(R.string.mark_all_done to Outcome.DONE, R.string.mark_all_skipped to Outcome.SKIPPED, R.string.mark_all_not_done to Outcome.NOT_DONE)
+        .map { (label, outcome) -> label to { launch { store.markAll(blank, outcome) } } }
 }
 
 @Composable
@@ -162,13 +179,16 @@ fun ItemLine(
     var showMenu by remember(row.item.id) { mutableStateOf(false) }
     var showNote by remember(row.item.id) { mutableStateOf(false) }
     val quiet = MaterialTheme.colorScheme.onSurfaceVariant
+    // The same wherever the row is held: the box, the name, the note or the dots.
+    val hold = { showMenu = true }.takeIf { handle == null && (setAside.isNotEmpty() || onEdit != null) }
+    val holdLabel = stringResource(R.string.more_choices)
     Column(modifier.fillMaxWidth()) {
         Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-            TickBox(row.isDone, enabled = row.canTick && handle == null, label = row.item.text, onTick)
+            TickBox(row.isDone, enabled = row.canTick && handle == null, label = row.item.text, onTick, hold, holdLabel)
             Column(
                 Modifier.weight(1f).combinedClickable(
                     enabled = handle == null, onClick = onOpen,
-                    onLongClickLabel = stringResource(R.string.more_choices), onLongClick = { showMenu = true }.takeIf { setAside.isNotEmpty() || onEdit != null },
+                    onLongClickLabel = holdLabel, onLongClick = hold,
                 ).padding(vertical = 6.dp),
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -196,12 +216,14 @@ fun ItemLine(
                     )
                 }
             }
-            if (row.item.note.isNotEmpty() && !about.wholeNote && handle == null) IconButton({ showNote = !showNote }) {
+            if (row.item.note.isNotEmpty() && !about.wholeNote && handle == null) Box(
+                Modifier.size(48.dp).combinedClickable(role = Role.Button, onClick = { showNote = !showNote }, onLongClickLabel = holdLabel, onLongClick = hold), Alignment.Center,
+            ) {
                 Icon(painterResource(R.drawable.ic_notes), stringResource(if (showNote) R.string.hide_note else R.string.show_note), tint = quiet)
             }
             // Last, so the dots of every row line up.
             if (onHistory != null && handle == null && row.lastTimes.isNotEmpty()) Box(
-                Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).clickable(onClickLabel = stringResource(R.string.see_history), role = Role.Button, onClick = onHistory),
+                Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).combinedClickable(onClickLabel = stringResource(R.string.see_history), role = Role.Button, onClick = onHistory, onLongClickLabel = holdLabel, onLongClick = hold),
                 Alignment.CenterEnd,
             ) { LastTimes(row.lastTimes) }
             handle?.invoke()
@@ -239,16 +261,18 @@ private fun LastTimes(outcomes: List<Outcome>) {
 
 /** A 22 dp square in a 48 dp tap area. It fills, then the tick draws itself, in 150 ms. */
 @Composable
-private fun TickBox(done: Boolean, enabled: Boolean, label: String, onTick: () -> Unit) {
+private fun TickBox(done: Boolean, enabled: Boolean, label: String, onTick: () -> Unit, onHold: (() -> Unit)?, holdLabel: String) {
     val view = LocalView.current
     val amount by animateFloatAsState(if (done) 1f else 0f, tween(150), label = "tick")
     val colours = MaterialTheme.colorScheme
     val edge = if (enabled) colours.outline else colours.outlineVariant
     Canvas(
-        Modifier.size(48.dp).toggleable(done, enabled = enabled, role = Role.Checkbox) {
-            if (it) view.performHapticFeedback(if (Build.VERSION.SDK_INT >= 30) HapticFeedbackConstants.CONFIRM else HapticFeedbackConstants.KEYBOARD_TAP)
+        // One that can't be ticked can still be held.
+        Modifier.size(48.dp).then(if (enabled || onHold == null) Modifier else Modifier.pointerInput(onHold) { detectTapGestures(onLongPress = { onHold() }) })
+            .combinedClickable(enabled = enabled, role = Role.Checkbox, onLongClickLabel = holdLabel, onLongClick = onHold) {
+            if (!done) view.performHapticFeedback(if (Build.VERSION.SDK_INT >= 30) HapticFeedbackConstants.CONFIRM else HapticFeedbackConstants.KEYBOARD_TAP)
             onTick()
-        }.semantics { contentDescription = label }.padding(13.dp),
+        }.semantics { contentDescription = label; toggleableState = ToggleableState(done) }.padding(13.dp),
     ) {
         val corner = CornerRadius(4.dp.toPx())
         val line = 2.dp.toPx()

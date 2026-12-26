@@ -1,6 +1,8 @@
 package io.github.byturns.app.ui
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -20,11 +22,15 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.toMutableStateList
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
@@ -43,14 +49,26 @@ fun ListsScreen(model: AppViewModel, nav: Navigator, modifier: Modifier) {
     val lists = model.checklists.collectAsStateWithLifecycle().value ?: return
     val items = model.items.collectAsStateWithLifecycle().value ?: return
     val rotations = model.rotations.collectAsStateWithLifecycle().value ?: return
+    val today = model.today.collectAsStateWithLifecycle().value
+    val context = LocalContext.current
     val counts = remember(items) { items.groupingBy { it.checklistId }.eachCount() }
     if (lists.isEmpty()) return EmptyScreen(R.string.lists_empty, R.string.new_checklist, modifier, R.string.paste_list to { nav.open("addText/") }) { nav.open("editList") }
 
     LazyColumn(modifier.fillMaxSize(), contentPadding = listPadding) {
         fun rows(lists: List<Checklist>) = items(lists, { it.id }) { list ->
             val count = counts[list.id] ?: 0
-            ListLine(list, Modifier.clickable { nav.open("list/${list.id}") }) {
-                Text(pluralStringResource(if (list.isProcedure) R.plurals.step_count else R.plurals.item_count, count, count), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            var menu by remember { mutableStateOf(false) }
+            // All of it is in the list's own three dots as well.
+            val choices = model.markAllChoices(today?.dueIn(list.id).orEmpty()) + listOf(
+                R.string.add_several to { nav.open("addText/${list.id}") },
+                R.string.edit_checklist to { nav.open("editList/${list.id}") },
+                R.string.share_as_text to { model.share(context, listOf(list)) },
+            )
+            Box {
+                ListLine(list, Modifier.combinedClickable(onLongClickLabel = stringResource(R.string.more_choices), onLongClick = { menu = true }) { nav.open("list/${list.id}") }) {
+                    Text(pluralStringResource(if (list.isProcedure) R.plurals.step_count else R.plurals.item_count, count, count), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                ChoicesMenu(menu, { menu = false }, choices, start = 36.dp)
             }
         }
         val (procedures, others) = lists.partition { it.isProcedure }
