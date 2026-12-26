@@ -129,12 +129,16 @@
     <!-- Adding from text. The words in quotation marks after "such as" are part of the text format, and stay in English -->
     <string name="add_several">Add several</string>
     <string name="paste_list">Paste a list</string>
-    <string name="add_several_note">Type or paste a list. A repeat can go at the end, such as “Water the plants every 3 days”. A line like “# Chores” starts a checklist, and “## Kitchen” a section.</string>
+    <string name="add_several_note">Type or paste a list, or changes to one. A repeat can go at the end, such as “Water the plants every 3 days”. A line like “# Chores” starts a checklist, and “## Kitchen” a section.</string>
     <string name="one_item_a_line">One item on each line</string>
     <string name="open_text_file">Open a text file</string>
     <string name="preview">Preview</string>
-    <string name="preview_note">Nothing is added yet. Tap a line to change it.</string>
+    <string name="preview_note">Nothing is saved yet. Tap a line to change it.</string>
+    <string name="preview_note_replaces">Nothing is saved yet. Tap a line to change it, or to say which item it replaces.</string>
+    <string name="preview_same">Your lists have all of this already.</string>
     <string name="add_count">Add %1$d</string>
+    <string name="change_count">Change %1$d</string>
+    <string name="add_and_change_count">Add %1$d, change %2$d</string>
     <string name="fix_first">Fix %1$d first</string>
     <plurals name="need_fixing">
         <item quantity="one">%d needs fixing</item>
@@ -143,8 +147,17 @@
     <string name="needs_fixing">Needs fixing</string>
     <string name="add_to">Add to</string>
     <string name="new_list">New list</string>
-    <string name="list_there">Adds to your list</string>
-    <string name="already_there">Already in this list</string>
+    <string name="list_there">Your list</string>
+    <string name="keeps_repeat">keeps its own repeat</string>
+    <string name="no_change">No change</string>
+    <!-- What it was, then what it will be -->
+    <string name="from_to">%1$s → %2$s</string>
+    <string name="starts_on">Starts %1$s</string>
+    <string name="moves_to">Moves to %1$s</string>
+    <string name="note_line">Note: %1$s</string>
+    <string name="note_removed">Note removed</string>
+    <string name="replaces">Replaces</string>
+    <string name="replaces_nothing">Nothing, it’s a new item</string>
     <string name="edit_line">Change this line</string>
     <string name="use_as_name">Use it all as the name</string>
     <string name="add_as_several">Add as %1$d items?</string>

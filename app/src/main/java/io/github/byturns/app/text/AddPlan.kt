@@ -5,6 +5,7 @@ import io.github.byturns.app.data.ChecklistKind
 import io.github.byturns.app.data.Item
 import io.github.byturns.app.data.Schedule
 import io.github.byturns.app.data.Section
+import io.github.byturns.app.data.isSet
 import io.github.byturns.app.data.timeIn
 import io.github.byturns.app.schedule.ScheduleEngine
 import io.github.byturns.app.ui.Pattern
@@ -14,10 +15,18 @@ import io.github.byturns.app.ui.unsaved
 import io.github.byturns.app.ui.with
 import java.time.LocalDate
 
-/** @property line where it is in the text. @property isThere the list already has an item with this name. */
-data class PlannedItem(val line: Int, val item: Item, val isThere: Boolean)
+/**
+ * @property line where it is in the text.
+ * @property item the item as it would be saved. One that is there already keeps its ID, and so its history.
+ * @property old the item it changes, or null for a new one.
+ */
+data class PlannedItem(val line: Int, val item: Item, val old: Item?) {
+    /** The list has it already, just as the text says. */
+    val isSame get() = item == old
+}
 class PlannedSection(val section: Section?, val isNew: Boolean) { val items = mutableListOf<PlannedItem>() }
-class PlannedList(val checklist: Checklist, val isNew: Boolean) {
+/** @property keepsRepeat the text gives the list another repeat than it has. Only its items are changed. */
+class PlannedList(val checklist: Checklist, val isNew: Boolean, val keepsRepeat: Boolean = false) {
     val sections = mutableListOf(PlannedSection(null, isNew = false))
     val items get() = sections.flatMap { it.items }
 }
@@ -32,7 +41,13 @@ class AddPlan(val lists: List<PlannedList>, val bad: List<BadLine>, /** Some ite
     /** Without its name, there is nowhere right to put what is under it. */
     val badHeading get() = bad.any { it.bad.isHeading }
 
-    /** @param chosen the lines to add. A new list is left out if none of its items are wanted. */
+    /** The items of a list that no line of the text is about, so a line could be a new name for one of them. */
+    fun unmatched(list: Checklist, has: Existing): List<Item> {
+        val matched = items.mapNotNull { it.old?.id }.toSet()
+        return has.items.filter { it.checklistId == list.id && it.id !in matched }
+    }
+
+    /** @param chosen the lines to save. A new list is left out if none of its items are wanted. */
     fun toSave(chosen: Set<Int>): Existing {
         val wanted = lists.map { list -> list to list.items.filter { it.line in chosen } }.filter { (list, items) -> items.isNotEmpty() || (list.isNew && list.items.isEmpty()) }
         val sections = wanted.flatMap { (list, items) ->
@@ -43,10 +58,16 @@ class AddPlan(val lists: List<PlannedList>, val bad: List<BadLine>, /** Some ite
 
     companion object {
         /**
+         * An item is the one with the same name in the same list, and only what its line gives is changed. Nothing is removed.
+         *
          * @param target the list for items that come before any list's name, or null for a new one called [newName].
          * @param colour the colour for the next new list, given how many lists there are.
+         * @param replaces for a line, the ID of the item it changes whatever its name, or [NEW] to add it even if the name is there.
          */
-        fun of(lines: List<String>, has: Existing, target: String?, newName: String, today: LocalDate, engine: ScheduleEngine, colour: (Int) -> String): AddPlan {
+        fun of(
+            lines: List<String>, has: Existing, target: String?, newName: String, today: LocalDate, engine: ScheduleEngine,
+            replaces: Map<Int, String> = emptyMap(), colour: (Int) -> String,
+        ): AddPlan {
             val lists = mutableListOf<PlannedList>()
             val bad = mutableListOf<BadLine>()
             fun same(a: String, b: String) = a.trim().equals(b.trim(), ignoreCase = true)
@@ -57,7 +78,9 @@ class AddPlan(val lists: List<PlannedList>, val bad: List<BadLine>, /** Some ite
                     name = name, kind = if (schedule == null) ChecklistKind.RECURRING else ChecklistKind.ROUTINE, colour = colour(has.lists.size + lists.count { it.isNew }),
                     position = 0, schedule = schedule?.startingAgain(today, engine) ?: Schedule(), state = unsaved,
                 )
-                return PlannedList(list, isNew = there == null).also { lists += it }
+                val other = there != null && schedule != null &&
+                    (schedule.rule != there.schedule.rule || schedule.time.let { it != null && it != there.schedule.time })
+                return PlannedList(list, isNew = there == null, keepsRepeat = other).also { lists += it }
             }
             var list: PlannedList? = null
             var section: PlannedSection? = null
@@ -65,11 +88,20 @@ class AddPlan(val lists: List<PlannedList>, val bad: List<BadLine>, /** Some ite
             // The lines under one that needs fixing belong to it.
             var afterBad = false
             var hasLoose = false
+            var hasNote = false
+            // An item is changed by one line at most, and a line the user chose comes first.
+            val taken = replaces.values.toMutableSet()
+            fun find(line: Int, name: String, into: Checklist): Item? {
+                val its = has.items.filter { it.checklistId == into.id }
+                replaces[line]?.let { id -> return its.find { it.id == id } }
+                val named = its.filter { it.id !in taken && same(it.text, name) }
+                return (named.find { it.sectionId == section?.section?.id } ?: named.firstOrNull())?.also { taken += it.id }
+            }
             fun current() = list ?: open(has.lists.find { it.id == target }, newName, null).also { list = it; section = it.sections.first(); hasLoose = true }
 
             lines.forEachIndexed { i, text ->
                 val read = TextFormat.read(text, today)
-                if (read !is Line.Note && read != Line.Blank) { item = null; afterBad = false }
+                if (read !is Line.Note && read != Line.Blank) { item = null; afterBad = false; hasNote = false }
                 when (read) {
                     Line.Blank -> {}
                     is Line.ListName -> list = open(has.lists.find { same(it.name, read.name) }, read.name, read.schedule).also { section = it.sections.first() }
@@ -85,17 +117,19 @@ class AddPlan(val lists: List<PlannedList>, val bad: List<BadLine>, /** Some ite
                         // With no repeat, it follows its routine. In a recurring list it is a one-off for today, kept until it is done.
                         val oneOff = !into.isRoutine && read.schedule?.rule == null
                         val schedule = (read.schedule ?: Schedule()).let { if (oneOff) it.with(Pattern(Repeat.ONCE)) else it }.startingAgain(today, engine)
+                        val old = find(i, read.text, into)
                         val planned = PlannedItem(
-                            i, Item(checklistId = into.id, sectionId = section?.section?.id, text = read.text, position = 0, schedule = schedule, isKey = read.isKey,
+                            i, old?.changedBy(read, section?.section?.id, today, engine) ?: Item(checklistId = into.id, sectionId = section?.section?.id, text = read.text, position = 0, schedule = schedule, isKey = read.isKey,
                                 keepUntilDone = read.keep || oneOff, reminder = read.reminder, tags = read.tags.joinToString(" "), state = unsaved),
-                            isThere = has.items.any { it.checklistId == into.id && same(it.text, read.text) },
+                            old,
                         )
-                        if (read.reminder.minutesBefore != null && planned.item.timeIn(into) == null) { bad += BadLine(i, text, Line.Bad(Problem.NEEDS_TIME)); afterBad = true; return@forEachIndexed }
+                        if (planned.item.reminder.minutesBefore != null && planned.item.timeIn(into) == null) { bad += BadLine(i, text, Line.Bad(Problem.NEEDS_TIME)); afterBad = true; return@forEachIndexed }
                         section!!.items += planned
                         item = planned
                     }
                     is Line.Note -> item?.let { old ->
-                        val new = old.copy(item = old.item.copy(note = if (old.item.note.isEmpty()) read.text else old.item.note + "\n" + read.text))
+                        val new = old.copy(item = old.item.copy(note = if (hasNote) old.item.note + "\n" + read.text else read.text))
+                        hasNote = true
                         section!!.items[section!!.items.lastIndex] = new
                         item = new
                     } ?: if (!afterBad) bad += BadLine(i, text, Line.Bad(Problem.NOTE_ALONE)) else Unit
@@ -106,7 +140,32 @@ class AddPlan(val lists: List<PlannedList>, val bad: List<BadLine>, /** Some ite
                     }
                 }
             }
+            // The text doesn't hold the spaces around a note's lines, so they are no change.
+            fun String.plain() = lines().map { it.trim() }
+            for (into in lists.flatMap { it.sections }) into.items.replaceAll { planned ->
+                val old = planned.old
+                if (old != null && planned.item.note.plain() == old.note.plain()) planned.copy(item = planned.item.copy(note = old.note)) else planned
+            }
             return AddPlan(lists, bad, hasLoose)
+        }
+
+        /** Adds a line as a new item, whatever its name. */
+        const val NEW = ""
+
+        /** The item with what the line gives. Whatever the line leaves out stays as it was. */
+        private fun Item.changedBy(read: Line.Entry, section: String?, today: LocalDate, engine: ScheduleEngine) = copy(
+            text = read.text, sectionId = section ?: sectionId, schedule = read.schedule?.let { schedule.changedTo(it, today, engine) } ?: schedule,
+            isKey = isKey || read.isKey, keepUntilDone = keepUntilDone || read.keep, reminder = if (read.reminder.isSet) read.reminder else reminder,
+            tags = if (read.tags.isEmpty()) tags else read.tags.joinToString(" "),
+        )
+
+        private fun Schedule.changedTo(new: Schedule, today: LocalDate, engine: ScheduleEngine): Schedule {
+            val time = new.time ?: time
+            if (new.rule == null) return copy(time = time)
+            val isSameRule = new.rule == rule && new.anyDay == anyDay
+            // The text gives the next due day as the first one. If that is when it is due anyway, the rhythm is the same.
+            val isSameRhythm = isSameRule && (new.start == null || engine.firstDue(new, today) == engine.firstDue(this, today))
+            return if (isSameRhythm) copy(time = time) else new.startingAgain(today, engine).copy(time = time)
         }
 
         /** A first day in the past would fill the history with days it wasn't there for. The next due day keeps the same rhythm. */

@@ -1,6 +1,6 @@
 # Text format
 
-You can write checklists as plain text and add them to Byturns in one go. The app shows a preview first, and adds nothing until you tap **Add**.
+You can write checklists as plain text and add them to Byturns in one go. The app shows a preview first, and saves nothing until you tap the button.
 
 ```
 # Morning every day 07:00
@@ -28,7 +28,7 @@ Water the plants every 3 days
 
 Empty lines are left out. So are bullets, numbers and boxes at the start of an item: `- `, `* `, `• `, `1. ` and `[ ] `.
 
-If you already have a checklist or section with the same name, its items are added to yours. An item that is already in that list is marked, and is only added if you tick it.
+If you already have a checklist or section with the same name, its items go into yours. An item that is already in that list is changed instead of added: see [Changing items](#changing-items).
 
 ## Items
 
@@ -82,6 +82,25 @@ An item with no repeat follows its routine. In a recurring list it is a one-off:
 ### Names that look like repeats
 
 Put the name in quotes to use it exactly as it is: `"Check every door" every day`.
+
+## Changing items
+
+To change items you already have, write their list and their names, with only what is different:
+
+```
+# Morning
+Pack a bag 08:15
+> Laptop, charger and lunch
+```
+
+- **Only what is written changes.** Without a repeat, time, note or mark, the item keeps the one it has. A repeat without a time keeps the item's time.
+- **A note replaces the old one.** A `>` with nothing after it removes the note.
+- **An item under a `## ` section** moves to that section.
+- **Nothing is removed.** Items the text leaves out stay as they are. To take off a mark, a time or a reminder, change the item in the app.
+- **The list itself stays as it is.** A repeat after its name is only used for a new list.
+- **Names are matched** whatever their capitals. For a new name, tap the line in the preview and choose which item it **Replaces**. The item keeps its history.
+
+The preview shows each change before it is saved, and one undo takes them all back.
 
 ## Lines that aren't understood
 
