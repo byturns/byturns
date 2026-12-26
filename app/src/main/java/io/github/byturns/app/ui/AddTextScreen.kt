@@ -40,11 +40,13 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.byturns.app.R
 import io.github.byturns.app.data.Checklist
 import io.github.byturns.app.data.ChecklistKind
+import io.github.byturns.app.data.Item
 import io.github.byturns.app.data.isSet
 import io.github.byturns.app.data.timeIn
 import io.github.byturns.app.text.AddPlan
@@ -52,11 +54,12 @@ import io.github.byturns.app.text.BadLine
 import io.github.byturns.app.text.Existing
 import io.github.byturns.app.text.Line
 import io.github.byturns.app.text.PlannedItem
+import io.github.byturns.app.text.PlannedList
 import io.github.byturns.app.text.Problem
 import io.github.byturns.app.text.TextFormat
 
 /**
- * Adds many items at once: first the text, then a preview of what it makes. Nothing is saved before "Add".
+ * Adds and changes many items at once: first the text, then a preview of what it does. Nothing is saved before the button is tapped.
  *
  * @param listId the list for lines that don't name one. Empty if none was open.
  */
@@ -98,25 +101,28 @@ private fun Preview(text: String, onChange: (String) -> Unit, listId: String, mo
     val state = model.today.collectAsStateWithLifecycle().value ?: return
     val newName = stringResource(R.string.new_checklist)
     var target by rememberSaveable { mutableStateOf(listId.ifEmpty { null }) }
-    // The ticks the user changed. An item that is there already starts unticked.
-    var changed by rememberSaveable { mutableStateOf(emptyList<Int>()) }
+    var unticked by rememberSaveable { mutableStateOf(emptyList<Int>()) }
+    // What the user said a line replaces, where its name doesn't tell.
+    var replaces by rememberSaveable { mutableStateOf(emptyMap<Int, String>()) }
     var editing by rememberSaveable { mutableStateOf<Int?>(null) }
     // It can still be tapped while it fades out.
     var added by remember { mutableStateOf<AddPlan?>(null) }
 
-    fun plan(lines: List<String>) = AddPlan.of(lines, Existing(lists, sections, items), target, newName, state.today, state.engine, ListColour::next)
+    val has = Existing(lists, sections, items)
+    fun plan(lines: List<String>, replaces: Map<Int, String>) = AddPlan.of(lines, has, target, newName, state.today, state.engine, replaces, ListColour::next)
     val lines = remember(text) { TextFormat.lines(text) }
-    val latest = remember(lines, target, lists, sections, items, state.today) { plan(lines) }
+    val latest = remember(lines, replaces, target, lists, sections, items, state.today) { plan(lines, replaces) }
     // Once added, the items are there already: the preview stays as it was while it fades out.
     val plan = added ?: latest
-    val chosen = plan.items.filter { it.isThere == (it.line in changed) }.map { it.line }.toSet()
+    val wanted = plan.items.filter { !it.isSame && it.line !in unticked }
+    val chosen = wanted.map { it.line }.toSet()
 
     fun add() {
         if (added != null) return
         added = plan
         val new = plan.toSave(chosen)
         val into = plan.lists.filter { list -> new.lists.any { it.id == list.checklist.id } || list.items.any { it.line in chosen } }
-        model.launch { model.store.addAll(new.lists, new.sections, new.items) }
+        model.launch { model.store.saveAll(new.lists, new.sections, new.items) }
         if (new.items.any { it.reminder.isSet }) model.reminderQuestion.value = ReminderQuestion.NOTIFICATIONS
         nav.back()
         into.singleOrNull()?.let { nav.open("list/${it.checklist.id}") } ?: nav.tab(Navigator.LISTS)
@@ -128,7 +134,13 @@ private fun Preview(text: String, onChange: (String) -> Unit, listId: String, mo
         bottomBar = {
             Row(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 18.dp, vertical = 10.dp), Arrangement.spacedBy(12.dp, Alignment.End)) {
                 val canAdd = !plan.badHeading && (chosen.isNotEmpty() || plan.lists.any { it.isNew && it.items.isEmpty() })
-                val label = if (chosen.isEmpty()) stringResource(R.string.add) else stringResource(R.string.add_count, chosen.size)
+                val changes = wanted.count { it.old != null }
+                val label = when {
+                    wanted.isEmpty() -> stringResource(R.string.add)
+                    changes == 0 -> stringResource(R.string.add_count, wanted.size)
+                    changes == wanted.size -> stringResource(R.string.change_count, changes)
+                    else -> stringResource(R.string.add_and_change_count, wanted.size - changes, changes)
+                }
                 if (plan.bad.isEmpty()) Button(::add, enabled = canAdd) { Text(label) }
                 else {
                     OutlinedButton(::add, enabled = canAdd) { Text(label) }
@@ -145,7 +157,12 @@ private fun Preview(text: String, onChange: (String) -> Unit, listId: String, mo
                         if (plan.bad.isEmpty()) null else pluralStringResource(R.plurals.need_fixing, plan.bad.size, plan.bad.size),
                     )
                     Text(parts.joinToString(" · "), style = MaterialTheme.typography.titleMedium)
-                    Text(stringResource(R.string.preview_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    val note = when {
+                        plan.bad.isEmpty() && plan.items.isNotEmpty() && plan.items.all { it.isSame } -> R.string.preview_same
+                        plan.lists.any { list -> !list.isNew && list.items.any { it.old == null } } -> R.string.preview_note_replaces
+                        else -> R.string.preview_note
+                    }
+                    Text(stringResource(note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     if (plan.hasLoose) Choice(
                         R.string.add_to, lists.find { it.id == target }?.name ?: newName,
                         lists.filter { it.kind != ChecklistKind.PROCEDURE }.map { it.id to it.name } + (null to newName),
@@ -158,48 +175,74 @@ private fun Preview(text: String, onChange: (String) -> Unit, listId: String, mo
                 item("list${list.checklist.id}") {
                     GroupHeader(list.checklist.name, stringResource(if (list.isNew) R.string.new_list else R.string.list_there), colour = ListColour.of(list.checklist.colour).color)
                     Text(
-                        list.checklist.kindInWords(), Modifier.padding(horizontal = sideMargin + 6.dp),
+                        list.checklist.kindInWords() + if (list.keepsRepeat) " · " + stringResource(R.string.keeps_repeat) else "", Modifier.padding(horizontal = sideMargin + 6.dp),
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
                 for (section in list.sections) {
                     if (section.section != null) item("section${section.section.id}") { GroupHeader(section.section.name, "") }
                     items(section.items, { it.line }) { planned ->
-                        PlannedRow(planned, list.checklist, planned.line in chosen, { changed = if (planned.line in changed) changed - planned.line else changed + planned.line }) { editing = planned.line }
+                        PlannedRow(planned, list, planned.line in chosen, { unticked = if (planned.line in unticked) unticked - planned.line else unticked + planned.line }) { editing = planned.line }
                     }
                 }
             }
         }
     }
     editing?.let { at ->
-        LineDialog(lines[at], { plan(lines.toMutableList().apply { set(at, it) }) }, at, { editing = null }) { new ->
+        LineDialog(lines[at], replaces[at], has, { line, id -> plan(lines.toMutableList().apply { set(at, line) }, replaces.with(at, id)) }, at, { editing = null }) { new, id ->
             editing = null
+            replaces = replaces.with(at, id)
             onChange(lines.toMutableList().apply { set(at, new) }.joinToString("\n"))
         }
     }
 }
 
-/** What an item will be: its repeat, its tags, and whether the list has it already. */
+private fun Map<Int, String>.with(line: Int, id: String?) = if (id == null) this - line else this + (line to id)
+
+/** What a new item will be, or what changes in one that is there. */
 @Composable
-private fun PlannedItem.about(list: Checklist): String { val inRoutine = list.isRoutine; return listOfNotNull(
-    if (isThere) stringResource(R.string.already_there) else null,
+private fun PlannedItem.about(list: PlannedList): List<String> = when {
+    old == null -> listOfNotNull(if (list.isNew) null else stringResource(R.string.new_item), whole(list.checklist)).joinToString(" · ").let { listOf(it) + item.note.lines().take(1).filter(String::isNotEmpty) }
+    isSame -> listOf(stringResource(R.string.no_change))
+    else -> changes(old, list)
+}
+
+@Composable
+private fun PlannedItem.changes(old: Item, list: PlannedList): List<String> {
+    val inRoutine = list.checklist.isRoutine
+    val before = old.schedule.inWords(inRoutine)
+    val after = item.schedule.inWords(inRoutine)
+    return listOfNotNull(
+        if (before != after) stringResource(R.string.from_to, before, after) else null,
+        item.schedule.start?.takeIf { before == after && it != old.schedule.start }?.let { stringResource(R.string.starts_on, shortDate(it)) },
+        if (item.reminder != old.reminder) stringResource(R.string.reminder_line, item.reminder.inWords(item.timeIn(list.checklist) != null)) else null,
+        if (item.isKey != old.isKey) stringResource(R.string.key_item_title) else null,
+        if (item.keepUntilDone != old.keepUntilDone) stringResource(R.string.keep_title) else null,
+        if (item.tags != old.tags) item.tagList.joinToString(" ") { "#$it" } else null,
+        if (item.sectionId != old.sectionId) list.sections.find { it.section?.id == item.sectionId }?.section?.let { stringResource(R.string.moves_to, it.name) } else null,
+        if (item.note == old.note) null else if (item.note.isEmpty()) stringResource(R.string.note_removed) else stringResource(R.string.note_line, item.note),
+    )
+}
+
+@Composable
+private fun PlannedItem.whole(list: Checklist): String { val inRoutine = list.isRoutine; return listOfNotNull(
     item.schedule.inWords(inRoutine), item.tagList.joinToString(" ") { "#$it" }.ifEmpty { null },
     if (item.keepUntilDone && item.schedule.pattern(inRoutine).repeat != Repeat.ONCE) stringResource(R.string.keep_title) else null,
     if (item.reminder.isSet) stringResource(R.string.reminder_line, item.reminder.inWords(item.timeIn(list) != null)) else null,
 ).joinToString(" · ") }
 
 @Composable
-private fun PlannedRow(planned: PlannedItem, list: Checklist, chosen: Boolean, onChoose: () -> Unit, onEdit: () -> Unit) = Column {
+private fun PlannedRow(planned: PlannedItem, list: PlannedList, chosen: Boolean, onChoose: () -> Unit, onEdit: () -> Unit) = Column {
     val quiet = MaterialTheme.colorScheme.onSurfaceVariant
     Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-        Checkbox(chosen, { onChoose() }, Modifier.semantics { contentDescription = planned.item.text })
+        Checkbox(chosen, { onChoose() }, enabled = !planned.isSame, modifier = Modifier.semantics { contentDescription = planned.item.text })
         Column(Modifier.weight(1f).clickable(role = Role.Button, onClick = onEdit).padding(vertical = 6.dp)) {
             Row(Modifier, Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
-                Text(planned.item.text, Modifier.weight(1f, fill = false), style = MaterialTheme.typography.bodyLarge, color = if (chosen) MaterialTheme.colorScheme.onSurface else quiet)
+                val old = planned.old?.text?.takeIf { it != planned.item.text }
+                Text(if (old == null) planned.item.text else stringResource(R.string.from_to, old, planned.item.text), Modifier.weight(1f, fill = false), style = MaterialTheme.typography.bodyLarge, color = if (chosen) MaterialTheme.colorScheme.onSurface else quiet)
                 if (planned.item.isKey) KeyTag()
             }
-            Text(planned.about(list), style = MaterialTheme.typography.bodySmall, color = quiet)
-            if (planned.item.note.isNotEmpty()) Text(planned.item.note.lines().first(), style = MaterialTheme.typography.bodySmall, color = quiet, maxLines = 1)
+            for (line in planned.about(list)) Text(line, style = MaterialTheme.typography.bodySmall, color = quiet, maxLines = 4, overflow = TextOverflow.Ellipsis)
         }
     }
     HorizontalDivider(Modifier.padding(horizontal = sideMargin), color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
@@ -211,11 +254,18 @@ private fun BadRow(bad: BadLine, onEdit: () -> Unit) = Column(Modifier.fillMaxWi
     Text(bad.bad.inWords(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
 }
 
-/** Changes one line, and says how it is read while it is typed. */
+/**
+ * Changes one line, and says how it is read while it is typed.
+ *
+ * @param replaced the item the user said it replaces, or null if they haven't said.
+ */
 @Composable
-private fun LineDialog(line: String, planWith: (String) -> AddPlan, at: Int, onClose: () -> Unit, onSave: (String) -> Unit) {
+private fun LineDialog(
+    line: String, replaced: String?, has: Existing, planWith: (String, String?) -> AddPlan, at: Int, onClose: () -> Unit, onSave: (String, String?) -> Unit,
+) {
     var text by rememberSaveable(at) { mutableStateOf(line.trim()) }
-    val plan = remember(text) { planWith(text) }
+    var replaces by rememberSaveable(at) { mutableStateOf(replaced) }
+    val plan = remember(text, replaces) { planWith(text, replaces) }
     val bad = plan.bad.find { it.line == at }
     val list = plan.lists.find { list -> list.items.any { it.line == at } }
     AlertDialog(
@@ -227,12 +277,17 @@ private fun LineDialog(line: String, planWith: (String) -> AddPlan, at: Int, onC
                 val item = list?.items?.find { it.line == at }
                 when {
                     bad != null -> Text(bad.bad.inWords(), color = MaterialTheme.colorScheme.error)
-                    item != null -> Text("${item.item.text}\n${item.about(list.checklist)}")
+                    item != null -> Text((listOf(item.item.text) + item.about(list)).joinToString("\n"), maxLines = 8, overflow = TextOverflow.Ellipsis)
                 }
-                if (bad != null && bad.bad.canBePlain) TextButton({ onSave(plain(text)) }) { Text(stringResource(R.string.use_as_name)) }
+                if (item != null && !list.isNew) {
+                    val nothing = stringResource(R.string.replaces_nothing)
+                    val others = (listOfNotNull(item.old) + plan.unmatched(list.checklist, has)).sortedBy { it.position }
+                    Choice(R.string.replaces, item.old?.text ?: nothing, listOf(AddPlan.NEW to nothing) + others.map { it.id to it.text }) { replaces = it }
+                }
+                if (bad != null && bad.bad.canBePlain) TextButton({ onSave(plain(text), replaces) }) { Text(stringResource(R.string.use_as_name)) }
             }
         },
-        confirmButton = { TextButton({ onSave(text) }, enabled = bad == null) { Text(stringResource(R.string.save)) } },
+        confirmButton = { TextButton({ onSave(text, replaces) }, enabled = bad == null) { Text(stringResource(R.string.save)) } },
         dismissButton = { TextButton(onClose) { Text(stringResource(R.string.cancel)) } },
     )
 }

@@ -44,19 +44,24 @@ class Store(private val db: ByturnsDatabase, private val clock: () -> ZonedDateT
         }
     }
 
-    suspend fun saveItem(item: Item) = change { now, today ->
-        val old = lists.item(item.id)
+    suspend fun saveItem(item: Item) = change { now, today -> save(item, lists.item(item.id), now, today) }
+
+    private suspend fun save(item: Item, old: Item?, now: ZonedDateTime, today: LocalDate) {
         val moved = old != null && old.checklistId != item.checklistId
         val position = old?.position?.takeUnless { moved } ?: nextPosition(item.checklistId)
         val saved = item.copy(position = position, schedule = item.schedule.countedFrom(old?.schedule, today), state = RowState(now.toInstant()))
         // Nothing was changed, so there is nothing to undo.
-        if (saved.copy(state = old?.state ?: saved.state) == old) return@change
+        if (saved.copy(state = old?.state ?: saved.state) == old) return
         lists.save(saved)
         if (old != null && (moved || old.schedule.differsFrom(item.schedule))) takeBackOpen(old, now, today)
     }
 
-    /** Adds lists, sections and items together, as one change to undo. Each goes last in its place, in the order given. */
-    suspend fun addAll(checklists: List<Checklist>, sections: List<Section>, items: List<Item>) = change { now, today ->
+    /**
+     * Saves lists, sections and items together, as one change to undo. Each new one goes last in its place, in the order given.
+     *
+     * @param items new ones, and changed ones that are there already.
+     */
+    suspend fun saveAll(checklists: List<Checklist>, sections: List<Section>, items: List<Item>) = change { now, today ->
         val state = RowState(now.toInstant())
         val lastList = lists.checklists().maxOfOrNull { it.position } ?: -1
         lists.saveChecklists(checklists.mapIndexed { i, list -> list.copy(position = lastList + 1 + i, schedule = list.schedule.countedFrom(null, today), state = state) })
@@ -64,7 +69,9 @@ class Store(private val db: ByturnsDatabase, private val clock: () -> ZonedDateT
             val last = lists.sections(listId).maxOfOrNull { it.position } ?: -1
             lists.saveSections(its.mapIndexed { i, section -> section.copy(position = last + 1 + i, state = state) })
         }
-        for ((listId, its) in items.groupBy { it.checklistId }) {
+        val there = lists.items().associateBy { it.id }
+        items.forEach { item -> there[item.id]?.let { save(item, it, now, today) } }
+        for ((listId, its) in items.filter { it.id !in there }.groupBy { it.checklistId }) {
             val next = nextPosition(listId)
             lists.saveItems(its.mapIndexed { i, item -> item.copy(position = next + i, schedule = item.schedule.countedFrom(null, today), state = state) })
         }

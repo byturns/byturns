@@ -34,8 +34,9 @@ class AddPlanTest {
     @After fun close() { db.close(); otherDb.close() }
 
     private suspend fun Store.existing() = Existing(lists.checklists(), lists.everySection().filter { it.state.deletedAt == null }, lists.items())
-    private suspend fun Store.plan(text: String, target: String? = null) = AddPlan.of(TextFormat.lines(text), existing(), target, "New checklist", today, ScheduleEngine()) { "green" }
-    private suspend fun Store.add(plan: AddPlan, chosen: Set<Int> = plan.items.map { it.line }.toSet()) = plan.toSave(chosen).let { addAll(it.lists, it.sections, it.items) }
+    private suspend fun Store.plan(text: String, target: String? = null, replaces: Map<Int, String> = emptyMap()) =
+        AddPlan.of(TextFormat.lines(text), existing(), target, "New checklist", today, ScheduleEngine(), replaces) { "green" }
+    private suspend fun Store.add(plan: AddPlan, chosen: Set<Int> = plan.items.map { it.line }.toSet()) = plan.toSave(chosen).let { saveAll(it.lists, it.sections, it.items) }
     private suspend fun Store.contents() = lists.checklists().map { list -> ListContents(list, lists.sections(list.id), lists.items().filter { it.checklistId == list.id }) }
     private suspend fun Store.asText() = TextFormat.write(contents(), "No history", today, ScheduleEngine())
 
@@ -114,8 +115,8 @@ class AddPlanTest {
     @Test fun namesThatAreThereAreAddedToAndMarked() = runTest {
         store.add(store.plan("# Chores\nBins every tue\n## Kitchen\nFridge every sat"))
         val plan = store.plan("# chores\nbins every wed\nHoover every sat\n## kitchen\nOven every sun")
-        assertEquals(listOf(true, false, false), plan.items.map { it.isThere })
-        store.add(plan, plan.items.filter { !it.isThere }.map { it.line }.toSet())
+        assertEquals(listOf(true, false, false), plan.items.map { it.old != null })
+        store.add(plan, plan.items.filter { it.old == null }.map { it.line }.toSet())
         assertEquals(1, store.lists.checklists().size)
         assertEquals(1, store.lists.everySection().size)
         assertEquals(listOf("Bins", "Fridge", "Hoover", "Oven"), store.lists.items().map { it.text })
@@ -150,5 +151,83 @@ class AddPlanTest {
         assertEquals(listOf(0 to Problem.NOTE_ALONE, 2 to Problem.ROUTINE_NEEDS_DAYS, 5 to Problem.NOT_UNDERSTOOD), plan.bad.map { it.line to it.bad.problem })
         assertTrue(plan.badHeading)
         assertEquals(listOf("Shower", "Teeth"), plan.items.map { it.item.text })
+    }
+
+    private suspend fun item(name: String) = store.lists.items().single { it.text == name }
+
+    @Test fun onlyWhatIsWrittenChanges() = runTest {
+        store.add(store.plan("# Chores\nBins every tue 19:00 !key !keep !remind-30m #kitchen\n> Green one\nHoover every sat\n> Upstairs"))
+        val (bins, hoover) = store.lists.items()
+        store.add(store.plan("# Chores\nBins\n> Black one\n> and green"))
+        assertEquals(bins.copy(note = "Black one\nand green", state = item("Bins").state), item("Bins"))
+        store.add(store.plan("# Chores\nBins every wed"))
+        assertEquals("FREQ=WEEKLY;BYDAY=WE" to bins.schedule.time, item("Bins").schedule.let { it.rule to it.time })
+        store.add(store.plan("# Chores\nBins 20:00 !remind-1d-18:00 #out\n>"))
+        val last = item("Bins")
+        assertEquals("FREQ=WEEKLY;BYDAY=WE" to "20:00", last.schedule.let { it.rule to it.time.toString() })
+        assertEquals(listOf("", "out", true, true, 1), listOf(last.note, last.tags, last.isKey, last.keepUntilDone, last.reminder.daysBefore))
+        assertEquals(hoover, item("Hoover"))
+    }
+
+    @Test fun aSharedListPastedBackChangesNothing() = runTest {
+        store.add(store.plan(sixLists))
+        for (days in listOf(0L, 5L, 40L)) {
+            now = now.plusDays(days)
+            store.bringUpToDate()
+            val plan = store.plan(store.asText())
+            assertEquals(emptyList<String>(), plan.items.filter { !it.isSame }.map { "${it.item} was ${it.old}" })
+            assertFalse(plan.lists.any { it.isNew || it.keepsRepeat })
+        }
+    }
+
+    @Test fun aNewNameKeepsTheHistory() = runTest {
+        store.add(store.plan("# Morning every day\nEat oats\nCook"))
+        val oats = item("Eat oats")
+        val done = store.history.forItem(oats.id).single()
+        store.mark(done.id, Outcome.DONE)
+        now = now.plusDays(1)
+        store.bringUpToDate()
+        val text = "# Morning\nEat a pot box\n> With coffee"
+        val first = store.plan(text)
+        assertEquals(listOf("Eat oats", "Cook"), first.unmatched(first.lists.single().checklist, store.existing()).map { it.text })
+        val plan = store.plan(text, replaces = mapOf(1 to oats.id))
+        assertEquals(oats.id, plan.items.single().item.id)
+        store.add(plan)
+        assertEquals(listOf("Eat a pot box" to "With coffee", "Cook" to ""), store.lists.items().map { it.text to it.note })
+        assertEquals(listOf(Outcome.DONE, Outcome.OPEN), store.history.forItem(oats.id).sortedBy { it.dueDate }.map { it.outcome })
+    }
+
+    @Test fun oneUndoTakesBackAddsAndChanges() = runTest {
+        store.add(store.plan("# Chores\nBins every tue\nHoover every fri"))
+        val before = store.lists.items().map { it.copy(state = item("Bins").state) }
+        store.add(store.plan("# Chores\nBins every wed\nHoover every sat\nOven every sun\n# New\nMilk"))
+        assertEquals(4, store.lists.items().size)
+        // It was due today, a Friday, and isn't any more.
+        assertEquals(0, store.history.forItem(item("Hoover").id).count { it.outcome == Outcome.OPEN && it.dueDate == today })
+        store.undo()
+        assertEquals(before, store.lists.items().map { it.copy(state = before.first().state) })
+        assertEquals(1, store.history.forItem(item("Hoover").id).count { it.outcome == Outcome.OPEN && it.dueDate == today })
+        store.redo()
+        assertEquals(4, store.lists.items().size)
+    }
+
+    @Test fun twoOfTheSameNameAreMatchedOnceEachByTheirSection() = runTest {
+        store.add(store.plan("# Home\n## Up\nDust every mon\n## Down\nDust every tue"))
+        val (up, down) = store.lists.items()
+        val plan = store.plan("# Home\n## Down\nDust every wed\n## Up\nDust every thu\nDust every fri")
+        assertEquals(listOf(down.id, up.id, null), plan.items.map { it.old?.id })
+        assertEquals(listOf(null), store.plan("# Home\nDust every fri", replaces = mapOf(1 to AddPlan.NEW)).items.map { it.old?.id })
+    }
+
+    @Test fun aSectionMovesAnItemAndAListKeepsItsRepeat() = runTest {
+        store.add(store.plan("# Morning every day 07:00\nShower\n## Out\nKeys"))
+        val plan = store.plan("# Morning every weekday\n## Out\nShower")
+        assertTrue(plan.lists.single().keepsRepeat)
+        assertFalse(store.plan("# Morning every day\nShower").lists.single().keepsRepeat)
+        store.add(plan)
+        assertEquals("FREQ=DAILY", store.lists.checklists().single().schedule.rule)
+        assertEquals(item("Keys").sectionId, item("Shower").sectionId)
+        // Its reminder needs a time, which comes from the routine.
+        assertEquals(emptyList<BadLine>(), store.plan("# Morning\nShower !remind").bad)
     }
 }
