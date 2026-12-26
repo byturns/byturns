@@ -213,6 +213,10 @@
         <item quantity="one">%d finished list hidden. Show</item>
         <item quantity="other">%d finished lists hidden. Show</item>
     </plurals>
+    <plurals name="finished_shown">
+        <item quantity="one">%d finished list. Hide</item>
+        <item quantity="other">%d finished lists. Hide</item>
+    </plurals>
     <string name="show_details">Show details</string>
     <string name="hide_details">Hide details</string>
     <!-- For something done before the day it was due -->

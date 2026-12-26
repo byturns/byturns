@@ -33,8 +33,9 @@ fun WeekScreen(model: AppViewModel, nav: Navigator, modifier: Modifier) {
 
     val all = state.stillOpen + state.days.flatMap { it.groups }
     val folding = rememberFolding(all, hideFinished, nav.current == Navigator.WEEK)
-    val stillOpen = state.stillOpen.filterNot(folding::hides)
-    val days = state.days.map { it.copy(groups = it.groups.filterNot(folding::hides)) }.filter { it.groups.isNotEmpty() }
+    val (hiddenOpen, stillOpen) = state.stillOpen.partition(folding::hides)
+    fun daysWith(hidden: Boolean) = state.days.map { day -> day.copy(groups = day.groups.filter { folding.hides(it) == hidden }) }.filter { it.groups.isNotEmpty() }
+    val hiddenDays = daysWith(true)
     LazyColumn(modifier.fillMaxSize(), contentPadding = listPadding) {
         item("dates", "dates") {
             Text(dates(state.start, state.end), Modifier.padding(horizontal = sideMargin + 6.dp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -42,14 +43,22 @@ fun WeekScreen(model: AppViewModel, nav: Navigator, modifier: Modifier) {
         overdueRows(state.overdue, state.lists, state.today, model, nav)
         if (stillOpen.isNotEmpty()) sectionHeading("any", R.string.any_day)
         dueRows("any", stillOpen, state.today, folding, isCollapsed(null), onCollapse(null), model, nav)
-        for ((day, groups) in days) {
+        for ((day, groups) in daysWith(false)) {
             item("day/$day", "section") { SectionHeading(if (day == state.today) stringResource(R.string.date_today, shortDate(day)) else shortDate(day)) }
             dueRows("day/$day", groups, day, folding, isCollapsed(day), onCollapse(day), model, nav)
         }
-        hiddenRow(all.count(folding::hides), model)
         if (state.everyDay.isNotEmpty()) sectionHeading("every", R.string.repeat_daily)
         items(state.everyDay, { "every/${it.first.id}" }, { "header" }) { (list, count) ->
             GroupHeader(list.name, pluralStringResource(R.plurals.item_count, count, count), Modifier.clickable { nav.open("list/${list.id}") }, ListColour.of(list.colour).color)
+        }
+        hiddenRow(hiddenOpen.size + hiddenDays.sumOf { it.groups.size }, folding)
+        if (folding.showsHidden) {
+            if (hiddenOpen.isNotEmpty()) sectionHeading("hidden/any", R.string.any_day)
+            dueRows("hidden/any", hiddenOpen, state.today, unfolded, isCollapsed(null), onCollapse(null), model, nav)
+            for ((day, groups) in hiddenDays) {
+                item("hidden/day/$day", "section") { SectionHeading(if (day == state.today) stringResource(R.string.date_today, shortDate(day)) else shortDate(day)) }
+                dueRows("hidden/day/$day", groups, day, unfolded, isCollapsed(day), onCollapse(day), model, nav)
+            }
         }
     }
 }

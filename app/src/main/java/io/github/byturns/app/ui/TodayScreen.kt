@@ -36,8 +36,8 @@ fun TodayScreen(model: AppViewModel, nav: Navigator, modifier: Modifier) {
     if (state.isEmpty) return EmptyScreen(R.string.today_empty, R.string.see_lists, modifier) { nav.tab(Navigator.LISTS) }
 
     val folding = rememberFolding(state.due + state.stillOpen, hideFinished, nav.current == Navigator.TODAY)
-    val due = state.due.filterNot(folding::hides)
-    val stillOpen = state.stillOpen.filterNot(folding::hides)
+    val (hiddenDue, due) = state.due.partition(folding::hides)
+    val (hiddenOpen, stillOpen) = state.stillOpen.partition(folding::hides)
     val backupFailed = model.backups.state.collectAsStateWithLifecycle().value.failed
     val blocked = remindersBlocked(model)
     val warnings = listOfNotNull(
@@ -54,6 +54,10 @@ fun TodayScreen(model: AppViewModel, nav: Navigator, modifier: Modifier) {
         dueRows("today", due, state.today, folding, collapsed::contains, onCollapse, model, nav)
         if (stillOpen.isNotEmpty()) sectionHeading("open", R.string.still_open)
         dueRows("open", stillOpen, state.today, folding, collapsed::contains, onCollapse, model, nav)
-        hiddenRow(state.due.size + state.stillOpen.size - due.size - stillOpen.size, model)
+        hiddenRow(hiddenDue.size + hiddenOpen.size, folding)
+        if (folding.showsHidden) {
+            dueRows("hidden/today", hiddenDue, state.today, unfolded, collapsed::contains, onCollapse, model, nav)
+            dueRows("hidden/open", hiddenOpen, state.today, unfolded, collapsed::contains, onCollapse, model, nav)
+        }
     }
 }
