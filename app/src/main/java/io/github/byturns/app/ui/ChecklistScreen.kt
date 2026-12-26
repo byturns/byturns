@@ -1,5 +1,6 @@
 package io.github.byturns.app.ui
 
+import androidx.annotation.PluralsRes
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -49,6 +50,7 @@ import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.byturns.app.R
@@ -122,7 +124,7 @@ fun ChecklistScreen(id: String, occurrenceId: String?, model: AppViewModel, nav:
         }
     }
     section?.let { SectionDialog(it, sections, model) { section = null } }
-    if (finishing) FinishDialog(state.rows.filter { it.occurrence?.outcome == Outcome.OPEN }, { finishing = false }) { outcome ->
+    if (finishing) AnswerDialog(state.rows.filter { it.isBlank }, R.plurals.steps_left, listOf(Outcome.DONE, Outcome.NOT_DONE, Outcome.SKIPPED), { finishing = false }) { outcome ->
         finishing = false
         model.markSteps(state, state.rows.filter { it.occurrence?.outcome == Outcome.OPEN }, outcome)
     }
@@ -130,16 +132,17 @@ fun ChecklistScreen(id: String, occurrenceId: String?, model: AppViewModel, nav:
 
 /** "Didn't" and "couldn't" mean different things later, so what is left blank is asked about, never guessed. */
 @Composable
-private fun FinishDialog(blank: List<ItemRow>, onClose: () -> Unit, onAnswer: (Outcome) -> Unit) = AlertDialog(
+fun AnswerDialog(blank: List<ItemRow>, @PluralsRes title: Int, answers: List<Outcome>, onClose: () -> Unit, onAnswer: (Outcome) -> Unit) = AlertDialog(
     onClose,
-    title = { Text(pluralStringResource(R.plurals.steps_left, blank.size, blank.size)) },
+    title = { Text(pluralStringResource(title, blank.size, blank.size)) },
     text = {
         Column(Modifier.verticalScroll(rememberScrollState())) {
-            Text(blank.joinToString { it.item.text }, Modifier.padding(bottom = 12.dp))
+            // Cut short, or a full day would push the answers off the screen.
+            Text(blank.joinToString { it.item.text }, Modifier.padding(bottom = 12.dp), maxLines = 5, overflow = TextOverflow.Ellipsis)
             for ((outcome, label, note) in listOf(
                 Triple(Outcome.DONE, R.plurals.finish_did, stringResource(R.string.finish_did_note)), Triple(Outcome.NOT_DONE, R.plurals.finish_didnt, stringResource(R.string.finish_didnt_note)),
                 Triple(Outcome.SKIPPED, R.plurals.finish_couldnt, pluralStringResource(R.plurals.finish_couldnt_note, blank.size)),
-            )) OutlinedButton({ onAnswer(outcome) }, Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+            )) if (outcome in answers) OutlinedButton({ onAnswer(outcome) }, Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
                 Column(Modifier.fillMaxWidth()) {
                     Text(pluralStringResource(label, blank.size), style = MaterialTheme.typography.bodyLarge)
                     Text(note, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)

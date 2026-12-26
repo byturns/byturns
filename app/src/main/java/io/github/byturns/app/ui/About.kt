@@ -109,6 +109,12 @@ private fun status(row: ItemRow, day: LocalDate): String? {
     }
 }
 
+@Composable
+fun finishedChoice(model: AppViewModel): Pair<Int, () -> Unit> {
+    val on = model.hideFinished.collectAsStateWithLifecycle().value == true
+    return (if (on) R.string.show_finished else R.string.hide_finished) to { model.toggleFinished() }
+}
+
 /** The menu choice for it, the same on every screen that shows items. */
 @Composable
 fun detailsChoice(model: AppViewModel): Pair<Int, () -> Unit> {

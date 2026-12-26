@@ -29,12 +29,15 @@ fun TodayScreen(model: AppViewModel, nav: Navigator, modifier: Modifier) {
     val collapsed = model.collapsedToday.collectAsStateWithLifecycle().value
     ReportDrawnWhen { loaded != null && collapsed != null }
     val state = loaded ?: return
-    if (collapsed == null) return
+    val hideFinished = model.hideFinished.collectAsStateWithLifecycle().value
+    if (collapsed == null || hideFinished == null) return
     val onCollapse = { id: String -> model.toggleCollapsed(AppViewModel.COLLAPSED_TODAY, setOf(id)) }
     if (!state.hasLists) return EmptyScreen(R.string.lists_empty, R.string.new_checklist, modifier) { nav.open("editList") }
     if (state.isEmpty) return EmptyScreen(R.string.today_empty, R.string.see_lists, modifier) { nav.tab(Navigator.LISTS) }
 
-    val folding = rememberFolding(state.due + state.stillOpen)
+    val folding = rememberFolding(state.due + state.stillOpen, hideFinished, nav.current == Navigator.TODAY)
+    val (hiddenDue, due) = state.due.partition(folding::hides)
+    val (hiddenOpen, stillOpen) = state.stillOpen.partition(folding::hides)
     val backupFailed = model.backups.state.collectAsStateWithLifecycle().value.failed
     val blocked = remindersBlocked(model)
     val warnings = listOfNotNull(
@@ -48,8 +51,13 @@ fun TodayScreen(model: AppViewModel, nav: Navigator, modifier: Modifier) {
             )
         }
         overdueRows(state.overdue, state.lists, state.today, model, nav)
-        dueRows("today", state.due, state.today, folding, collapsed::contains, onCollapse, model, nav)
-        if (state.stillOpen.isNotEmpty()) sectionHeading("open", R.string.still_open)
-        dueRows("open", state.stillOpen, state.today, folding, collapsed::contains, onCollapse, model, nav)
+        dueRows("today", due, state.today, folding, collapsed::contains, onCollapse, model, nav)
+        if (stillOpen.isNotEmpty()) sectionHeading("open", R.string.still_open)
+        dueRows("open", stillOpen, state.today, folding, collapsed::contains, onCollapse, model, nav)
+        hiddenRow(hiddenDue.size + hiddenOpen.size, folding)
+        if (folding.showsHidden) {
+            dueRows("hidden/today", hiddenDue, state.today, unfolded, collapsed::contains, onCollapse, model, nav)
+            dueRows("hidden/open", hiddenOpen, state.today, unfolded, collapsed::contains, onCollapse, model, nav)
+        }
     }
 }
