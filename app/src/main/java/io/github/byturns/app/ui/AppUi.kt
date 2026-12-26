@@ -44,6 +44,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.byturns.app.R
+import io.github.byturns.app.data.Outcome
 import io.github.byturns.app.data.Rotation
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -194,8 +195,18 @@ private fun collapseAll(model: AppViewModel, setting: String, shown: Set<String>
 private fun Tabs(place: String, model: AppViewModel, nav: Navigator, undo: UndoBar) {
     val lists by model.checklists.collectAsStateWithLifecycle()
     var adding by remember { mutableStateOf(false) }
+    var markingRest by remember { mutableStateOf(false) }
+    val blank = when (place) {
+        Navigator.TODAY -> model.today.collectAsStateWithLifecycle().value?.blank
+        Navigator.WEEK -> model.week.collectAsStateWithLifecycle().value?.blank
+        else -> null
+    }.orEmpty()
     var addingRotation by remember { mutableStateOf(false) }
     val context = LocalContext.current
+    if (markingRest && blank.isNotEmpty()) AnswerDialog(blank, R.plurals.items_blank, listOf(Outcome.NOT_DONE, Outcome.SKIPPED), { markingRest = false }) { outcome ->
+        markingRest = false
+        model.launch { model.store.markAll(blank.map { it.occurrence!!.id }, outcome) }
+    }
     Scaffold(
         topBar = { 
             val collapse = when (place) {
@@ -204,7 +215,10 @@ private fun Tabs(place: String, model: AppViewModel, nav: Navigator, undo: UndoB
                 else -> if (lists.orEmpty().size < 2) null else R.string.reorder_lists to { nav.open(Navigator.REORDER_LISTS) }
             }
             val share = if (place != Navigator.LISTS || lists.isNullOrEmpty()) null else R.string.share_lists to { model.share(context, lists.orEmpty()) }
-            TabBar(tabs.first { it.place == place }.label, model, nav, *listOfNotNull(collapse, share, if (place == Navigator.LISTS) null else detailsChoice(model)).toTypedArray())
+            TabBar(tabs.first { it.place == place }.label, model, nav, *listOfNotNull(
+                if (blank.isEmpty()) null else R.string.mark_rest to { markingRest = true },
+                if (place == Navigator.LISTS || collapse == null) null else finishedChoice(model), collapse, share, if (place == Navigator.LISTS) null else detailsChoice(model),
+            ).toTypedArray())
         },
         bottomBar = {
             NavigationBar {

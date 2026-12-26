@@ -38,26 +38,34 @@ import java.time.LocalDate
  * stays where it is until the user leaves, so nothing moves under the thumb.
  */
 @Stable
-class Folding(done: Set<String>) {
+class Folding(done: Set<String>, answered: Set<String>, private val hideFinished: Boolean) {
     private var folded by mutableStateOf(done)
+    private var answered by mutableStateOf(answered)
     private var opened by mutableStateOf(emptySet<String>())
 
     fun isFolded(row: ItemRow) = row.isDone && row.occurrence!!.id in folded
     fun isOpen(group: String) = group in opened
     fun toggle(group: String) { opened = if (group in opened) opened - group else opened + group }
 
+    /** Whether a list is left out because everything in it had an answer when the screen was opened. */
+    fun hides(group: ListGroup) = hideFinished && group.rows.all { it.isAnswered && it.occurrence!!.id in answered }
+
     /** One that was unticked again, and then ticked, is new to this visit. */
-    fun keepOnly(done: Set<String>) { if (!done.containsAll(folded)) folded = folded intersect done }
+    fun keepOnly(done: Set<String>, nowAnswered: Set<String>) {
+        if (!done.containsAll(folded)) folded = folded intersect done
+        if (!nowAnswered.containsAll(answered)) answered = answered intersect nowAnswered
+    }
 }
 
 /** Folds again each time the user comes back, whether from another screen or another app. */
 @Composable
-fun rememberFolding(groups: List<ListGroup>): Folding {
+fun rememberFolding(groups: List<ListGroup>, hideFinished: Boolean): Folding {
     val done = groups.flatMap { it.rows }.filter { it.isDone }.map { it.occurrence!!.id }.toSet()
+    val answered = groups.flatMap { it.rows }.filter { it.isAnswered }.map { it.occurrence!!.id }.toSet()
     var visit by remember { mutableStateOf(0) }
     LifecycleStartEffect(Unit) { onStopOrDispose { visit++ } }
-    val folding = remember(visit) { Folding(done) }
-    LaunchedEffect(folding, done) { folding.keepOnly(done) }
+    val folding = remember(visit, hideFinished) { Folding(done, answered, hideFinished) }
+    LaunchedEffect(folding, done, answered) { folding.keepOnly(done, answered) }
     return folding
 }
 
@@ -68,6 +76,17 @@ fun SectionHeading(text: String) = Text(
 )
 
 fun LazyListScope.sectionHeading(key: String, @StringRes text: Int) = item(key, "section") { SectionHeading(stringResource(text)) }
+
+/** So a tab with everything hidden never looks as if nothing was due. */
+fun LazyListScope.hiddenRow(count: Int, model: AppViewModel) {
+    if (count > 0) item("hidden", "done") {
+        Text(
+            pluralStringResource(R.plurals.finished_hidden, count, count),
+            Modifier.fillMaxWidth().clickable(role = Role.Button) { model.toggleFinished() }.heightIn(min = 48.dp).wrapContentHeight().padding(horizontal = 18.dp),
+            style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
 
 fun LazyListScope.overdueRows(rows: List<ItemRow>, lists: Map<String, Checklist>, day: LocalDate, model: AppViewModel, nav: Navigator) = items(rows, { it.occurrence!!.id }, { "item" }) { row ->
     DueLine(row, lists.getValue(row.item.checklistId), day, model, nav, Modifier.animateItem())

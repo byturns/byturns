@@ -28,8 +28,8 @@ class WholeListTest {
 
     @After fun close() = db.close()
 
-    private suspend fun add(name: String, rule: String, list: String = "chores", procedure: String? = null) =
-        Item(name, list, text = name, position = 0, schedule = Schedule(rule, now.toLocalDate()), opensProcedureId = procedure, state = unsaved).also { store.saveItem(it) }
+    private suspend fun add(name: String, rule: String, list: String = "chores", procedure: String? = null, anyDay: Boolean = false) =
+        Item(name, list, text = name, position = 0, schedule = Schedule(rule, now.toLocalDate(), anyDay = anyDay), opensProcedureId = procedure, state = unsaved).also { store.saveItem(it) }
     private suspend fun fill() {
         store.saveChecklist(Checklist("chores", "Chores", ChecklistKind.RECURRING, colour = "green", position = 0, state = unsaved))
         store.saveChecklist(Checklist("stretching", "Stretching", ChecklistKind.PROCEDURE, colour = "red", position = 0, state = unsaved))
@@ -69,5 +69,34 @@ class WholeListTest {
         assertEquals(setOf("chores", "other"), collapsed())
         store.expandToday(listOf(add("dust", "FREQ=DAILY")))
         assertEquals(setOf("other"), collapsed())
+    }
+
+    private suspend fun week(): WeekState {
+        val day = store.keeper.engine().let { Day(it, it.dayOf(now.toLocalDateTime()), now.toLocalDateTime()) }
+        return weekState(day, store.lists.checklists(), store.lists.watchItems().first(), store.history.watchToday(day.today, day.engine.dayStart(day.today)).first(), today())
+    }
+    private fun List<ItemRow>.names() = map { it.item.id }.toSet()
+
+    @Test fun theRestIsWhatIsLostWhenTheDayOrTheWeekEnds() = runTest {
+        fill()
+        add("shave", "FREQ=WEEKLY", anyDay = true); add("filter", "FREQ=MONTHLY", anyDay = true); add("bins", "FREQ=WEEKLY;BYDAY=MO")
+        store.mark(store.history.forItem("sweep").single().id, Outcome.DONE)
+        assertEquals(setOf("wash", "iron", "stretch", "bins"), today().blank.names())
+        assertEquals(setOf("shave", "bins"), week().blank.names())
+    }
+
+    @Test fun aListIsHiddenOnlyIfItWasFinishedWhenTheScreenOpened() = runTest {
+        fill()
+        fun answered(group: ListGroup) = group.rows.filter { it.isAnswered }.map { it.occurrence!!.id }.toSet()
+        val before = today().due.single()
+        val open = Folding(emptySet(), answered(before), true)
+        store.markAll(before.rows.map { it.occurrence!!.id }, Outcome.NOT_DONE)
+        val after = today().due.single()
+        assertEquals(false, open.hides(after))
+        val next = Folding(emptySet(), answered(after), true)
+        assertEquals(true, next.hides(after))
+        assertEquals(false, Folding(emptySet(), answered(after), false).hides(after))
+        store.undo()
+        assertEquals(false, next.hides(today().due.single()))
     }
 }

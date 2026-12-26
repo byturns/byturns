@@ -202,6 +202,17 @@
     <!-- "Done Fri 25 Dec at 07:42" -->
     <string name="done_on_at">Done %1$s at %2$s</string>
     <string name="changed_later">Changed afterwards</string>
+    <string name="mark_rest">Mark the rest</string>
+    <plurals name="items_blank">
+        <item quantity="one">%d item is still blank</item>
+        <item quantity="other">%d items are still blank</item>
+    </plurals>
+    <string name="hide_finished">Hide finished lists</string>
+    <string name="show_finished">Show finished lists</string>
+    <plurals name="finished_hidden">
+        <item quantity="one">%d finished list hidden. Show</item>
+        <item quantity="other">%d finished lists hidden. Show</item>
+    </plurals>
     <string name="show_details">Show details</string>
     <string name="hide_details">Hide details</string>
     <!-- For something done before the day it was due -->

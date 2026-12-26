@@ -255,13 +255,13 @@ class TimeViewsTest {
         open("2027-01-04T10:00Z")
         tick("shower")
         val rows = open("2027-01-04T11:00Z").first.due.flatMap { it.rows }.associateBy { it.item.id }
-        val folding = Folding(setOf(rows.getValue("shower").occurrence!!.id))
+        val folding = Folding(setOf(rows.getValue("shower").occurrence!!.id), emptySet(), false)
         tick("social")
         val social = open("2027-01-04T11:01Z").first.due.flatMap { it.rows }.first { it.item.id == "social" }
         assertTrue(folding.isFolded(rows.getValue("shower")))
         assertTrue(social.isDone)
         assertFalse(folding.isFolded(social))
-        folding.keepOnly(emptySet())
+        folding.keepOnly(emptySet(), emptySet())
         assertFalse(folding.isFolded(rows.getValue("shower")))
     }
 }

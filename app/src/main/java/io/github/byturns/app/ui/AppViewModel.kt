@@ -53,6 +53,8 @@ data class ItemRow(
     val steps: Int = 0,
 ) {
     val isDone get() = occurrence?.outcome == Outcome.DONE
+    val isBlank get() = occurrence?.outcome == Outcome.OPEN
+    val isAnswered get() = occurrence != null && !isBlank
     val canTick get() = occurrence != null || earlyDue != null
     val isSkipped get() = occurrence?.outcome == Outcome.SKIPPED
     val isNotDone get() = occurrence?.outcome == Outcome.NOT_DONE
@@ -129,6 +131,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun toggleDetails() = launch { store.changeSetting(SHOW_DETAILS) { if (it == "true") "false" else "true" } }
 
+    /** On Today and This week. */
+    val hideFinished = store.lists.watchSettings().map { all -> all.any { it.name == HIDE_FINISHED && it.value == "true" } }.shared()
+
+    fun toggleFinished() = launch { store.changeSetting(HIDE_FINISHED) { if (it == "true") "false" else "true" } }
+
     val collapsedToday = collapsed(COLLAPSED_TODAY)
     val collapsedWeek = collapsed(COLLAPSED_WEEK)
 
@@ -198,6 +205,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         const val DARK_MODE = "dark_mode"
         const val WALLPAPER_COLOURS = "wallpaper_colours"
         const val SHOW_DETAILS = "show_details"
+        const val HIDE_FINISHED = "hide_finished"
         const val COLLAPSED_TODAY = "collapsed_today"
         const val COLLAPSED_WEEK = "collapsed_week"
     }

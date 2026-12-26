@@ -38,6 +38,9 @@ data class TodayState(
     val isEmpty get() = overdue.isEmpty() && due.isEmpty() && stillOpen.isEmpty()
     val shownLists get() = (due + stillOpen).listIds()
 
+    /** Blank and due today itself. The user can still do the rest later in the week. */
+    val blank get() = due.flatMap { it.rows }.filter { it.isBlank }
+
     /** What is due today itself from one list, not what is overdue or can be done on any day. */
     fun dueIn(listId: String) = due.find { it.checklist.id == listId }?.rows.orEmpty()
 }
@@ -50,9 +53,11 @@ data class DayGroup(val day: LocalDate, val groups: List<ListGroup>)
  */
 data class WeekState(
     val start: LocalDate, val today: LocalDate, val overdue: List<ItemRow>, val stillOpen: List<ListGroup>,
-    val days: List<DayGroup>, val everyDay: List<Pair<Checklist, Int>>, val lists: Map<String, Checklist>,
+    val days: List<DayGroup>, val everyDay: List<Pair<Checklist, Int>>, val lists: Map<String, Checklist>, val nextWeek: LocalDateTime,
 ) {
     val end: LocalDate get() = start.plusDays(6)
+    /** Blank, and due today or lost when this week ends. Not the days to come. */
+    val blank get() = (stillOpen.flatMap { it.rows }.filter { it.occurrence!!.periodEnd <= nextWeek } + days.filter { it.day == today }.flatMap { d -> d.groups.flatMap { it.rows } }).filter { it.isBlank }
     val hasLists get() = lists.isNotEmpty()
     val isEmpty get() = overdue.isEmpty() && stillOpen.isEmpty() && days.isEmpty() && everyDay.isEmpty()
     /** Each list under each heading, as an arrow collapses only what is under it. */
@@ -143,7 +148,7 @@ fun weekState(day: Day, lists: List<Checklist>, items: List<Item>, rows: List<Oc
     }.groupBy({ it.first }, { it.second }).toSortedMap()
     val days = listOf(DayGroup(day.today, dueToday)) + coming.map { (date, rows) -> DayGroup(date, rows.inLists(lists, items)) }
     val everyDay = lists.mapNotNull { list -> daily.count { it.checklistId == list.id }.takeIf { it > 0 }?.let { list to it } }
-    return WeekState(start, day.today, today.overdue, today.stillOpen, days.filter { it.groups.isNotEmpty() }, everyDay, byList)
+    return WeekState(start, day.today, today.overdue, today.stillOpen, days.filter { it.groups.isNotEmpty() }, everyDay, byList, day.engine.dayStart(start.plusDays(7)))
 }
 
 /** @param recent the latest rows of each of its items. An item due later this week can be ticked early here too. */
