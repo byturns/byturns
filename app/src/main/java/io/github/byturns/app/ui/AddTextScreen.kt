@@ -142,9 +142,9 @@ private fun Preview(text: String, onChange: (String) -> Unit, listId: String, mo
                     changes == wanted.size -> stringResource(R.string.change_count, changes)
                     else -> stringResource(R.string.add_and_change_count, wanted.size - changes, changes)
                 }
-                if (plan.bad.isEmpty()) Button(::add, enabled = canAdd) { Text(label) }
+                if (plan.bad.isEmpty()) Button({ add() }, enabled = canAdd) { Text(label) }
                 else {
-                    OutlinedButton(::add, enabled = canAdd) { Text(label) }
+                    OutlinedButton({ add() }, enabled = canAdd) { Text(label) }
                     Button({ editing = plan.bad.first().line }) { Text(stringResource(R.string.fix_first, plan.bad.size)) }
                 }
             }

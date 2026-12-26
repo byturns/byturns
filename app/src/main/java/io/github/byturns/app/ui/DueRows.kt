@@ -99,7 +99,8 @@ fun LazyListScope.dueRows(
             Box {
                 GroupHeader(
                     group.checklist.name, if (time != null && progress != null) stringResource(R.string.time_and_progress, time, progress) else time ?: progress.orEmpty(),
-                    Modifier.combinedClickable(onLongClickLabel = stringResource(R.string.more_choices), onLongClick = { menu = true }.takeIf { choices.isNotEmpty() }) { nav.open("list/${group.checklist.id}") }, ListColour.of(group.checklist.colour).color,
+                    // Held with nothing left to mark, it does nothing. With no action for it, holding would count as a tap.
+                    Modifier.combinedClickable(onLongClickLabel = stringResource(R.string.more_choices).takeIf { choices.isNotEmpty() }, onLongClick = { menu = choices.isNotEmpty() }, hapticFeedbackEnabled = choices.isNotEmpty()) { nav.open("list/${group.checklist.id}") }, ListColour.of(group.checklist.colour).color,
                     isCollapsed, { onCollapse(group.checklist.id) },
                 )
                 ChoicesMenu(menu, { menu = false }, choices, start = 36.dp)

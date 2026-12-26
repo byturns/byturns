@@ -205,8 +205,8 @@ fun ReminderQuestions(model: AppViewModel) {
         }
     }
     if (show) when (asking) {
-        ReminderQuestion.BATTERY -> Question(R.string.battery_question, R.string.battery_question_note, ::next) { show = false; ask(context.batteryQuestion()) }
-        ReminderQuestion.EXACT -> if (Build.VERSION.SDK_INT >= 31) Question(R.string.exact_question, R.string.exact_question_note, ::next) { show = false; ask(context.exactSettings()) }
+        ReminderQuestion.BATTERY -> Question(R.string.battery_question, R.string.battery_question_note, { next() }) { show = false; ask(context.batteryQuestion()) }
+        ReminderQuestion.EXACT -> if (Build.VERSION.SDK_INT >= 31) Question(R.string.exact_question, R.string.exact_question_note, { next() }) { show = false; ask(context.exactSettings()) }
         else -> {}
     }
 }
