@@ -35,7 +35,7 @@ fun TodayScreen(model: AppViewModel, nav: Navigator, modifier: Modifier) {
     if (!state.hasLists) return EmptyScreen(R.string.lists_empty, R.string.new_checklist, modifier) { nav.open("editList") }
     if (state.isEmpty) return EmptyScreen(R.string.today_empty, R.string.see_lists, modifier) { nav.tab(Navigator.LISTS) }
 
-    val folding = rememberFolding(state.due + state.stillOpen, hideFinished)
+    val folding = rememberFolding(state.due + state.stillOpen, hideFinished, nav.current == Navigator.TODAY)
     val due = state.due.filterNot(folding::hides)
     val stillOpen = state.stillOpen.filterNot(folding::hides)
     val backupFailed = model.backups.state.collectAsStateWithLifecycle().value.failed

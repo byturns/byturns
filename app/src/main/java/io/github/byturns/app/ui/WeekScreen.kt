@@ -32,7 +32,7 @@ fun WeekScreen(model: AppViewModel, nav: Navigator, modifier: Modifier) {
     if (state.isEmpty) return EmptyScreen(R.string.week_empty, R.string.see_lists, modifier) { nav.tab(Navigator.LISTS) }
 
     val all = state.stillOpen + state.days.flatMap { it.groups }
-    val folding = rememberFolding(all, hideFinished)
+    val folding = rememberFolding(all, hideFinished, nav.current == Navigator.WEEK)
     val stillOpen = state.stillOpen.filterNot(folding::hides)
     val days = state.days.map { it.copy(groups = it.groups.filterNot(folding::hides)) }.filter { it.groups.isNotEmpty() }
     LazyColumn(modifier.fillMaxSize(), contentPadding = listPadding) {

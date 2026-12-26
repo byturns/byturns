@@ -57,13 +57,23 @@ class Folding(done: Set<String>, answered: Set<String>, private val hideFinished
     }
 }
 
-/** Folds again each time the user comes back, whether from another screen or another app. */
+/**
+ * Folds again each time the user comes back, whether from another screen or another app.
+ *
+ * @param here whether this is the screen the user is on. Coming back before it has faded out finds the same screen again,
+ * which has to count as a new visit.
+ */
 @Composable
-fun rememberFolding(groups: List<ListGroup>, hideFinished: Boolean): Folding {
+fun rememberFolding(groups: List<ListGroup>, hideFinished: Boolean, here: Boolean): Folding {
     val done = groups.flatMap { it.rows }.filter { it.isDone }.map { it.occurrence!!.id }.toSet()
     val answered = groups.flatMap { it.rows }.filter { it.isAnswered }.map { it.occurrence!!.id }.toSet()
     var visit by remember { mutableStateOf(0) }
     LifecycleStartEffect(Unit) { onStopOrDispose { visit++ } }
+    var left by remember { mutableStateOf(false) }
+    LaunchedEffect(here) {
+        if (here && left) visit++
+        left = !here
+    }
     val folding = remember(visit, hideFinished) { Folding(done, answered, hideFinished) }
     LaunchedEffect(folding, done, answered) { folding.keepOnly(done, answered) }
     return folding
