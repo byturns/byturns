@@ -61,7 +61,7 @@ class TimeViewsTest {
         val day = Day(engine, date, now.toLocalDateTime())
         val lists = store.lists.watchChecklists().first()
         val items = store.lists.watchItems().first()
-        val rows = store.history.watchToday(date, engine.dayStart(date)).first()
+        val rows = store.history.watchToday(date, engine.dayStart(date), engine.dayStart(date).atZone(now.zone).toInstant()).first()
         val today = todayState(day, lists, items, rows)
         return today to weekState(day, lists, items, rows, today)
     }
@@ -103,6 +103,30 @@ class TimeViewsTest {
         assertEquals(listOf("2027-01-10"), week.days.map { it.day.toString() })
         val (nextMonday) = open("2027-01-11T10:00Z")
         assertEquals(listOf("backup"), nextMonday.stillOpen.names())
+    }
+
+    @Test fun whatIsMarkedNotDoneStaysInGreyUntilTheDayEnds() = runTest {
+        make()
+        // A Wednesday. The backup was due on any day from Monday, and the council tax is overdue.
+        open("2027-01-06T10:00Z")
+        for (id in listOf("backup", "council tax")) store.mark(store.history.forItem(id).last().id, Outcome.NOT_DONE)
+        val (today, week) = open("2027-01-06T11:00Z")
+        val rows = today.stillOpen.flatMap { it.rows }.associateBy { it.item.id }
+        assertEquals(setOf("social", "council tax", "backup", "bins"), rows.keys)
+        assertTrue(rows.getValue("backup").isNotDone && rows.getValue("council tax").isNotDone)
+        assertEquals(today.stillOpen, week.stillOpen)
+        assertEquals(emptyList<ItemRow>(), today.overdue)
+        assertEquals(setOf("social", "bins"), open("2027-01-07T10:00Z").first.stillOpen.names().toSet())
+    }
+
+    @Test fun whatRanOutOfTimeOvernightIsNotShown() = runTest {
+        make()
+        open("2027-01-08T10:00Z")
+        // The bins were left blank, and their week ended this morning.
+        val (monday) = open("2027-01-11T10:00Z")
+        assertEquals(Outcome.NOT_DONE, store.history.forItem("bins").last().outcome)
+        assertEquals(listOf("backup"), monday.stillOpen.names())
+        assertEquals(listOf("shower"), monday.due.names())
     }
 
     @Test fun aMonthlyItemComesBackInItsLastWeek() = runTest {

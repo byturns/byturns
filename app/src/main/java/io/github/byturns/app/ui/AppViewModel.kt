@@ -114,14 +114,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     val today: StateFlow<TodayState?> = day.filterNotNull().flatMapLatest { day ->
-        combine(store.lists.watchChecklists(), store.lists.watchItems(), store.history.watchToday(day.today, day.engine.dayStart(day.today)), store.runs.watchProgress()) { lists, items, rows, progress ->
+        combine(store.lists.watchChecklists(), store.lists.watchItems(), store.history.watchToday(day.today, day.engine.dayStart(day.today), day.startedAt), store.runs.watchProgress()) { lists, items, rows, progress ->
             todayState(day, lists, items, rows, progress.associate { it.runId to it.answered })
         }
     }.flowOn(Dispatchers.Default).shared()
 
     /** Worked out only while This week is on screen, and forgotten after, or it would open with old answers. */
     val week: StateFlow<WeekState?> = day.filterNotNull().flatMapLatest { day ->
-        combine(store.lists.watchChecklists(), store.lists.watchItems(), store.history.watchToday(day.today, day.engine.dayStart(day.today)), store.runs.watchProgress()) { lists, items, rows, progress ->
+        combine(store.lists.watchChecklists(), store.lists.watchItems(), store.history.watchToday(day.today, day.engine.dayStart(day.today), day.startedAt), store.runs.watchProgress()) { lists, items, rows, progress ->
             weekState(day, lists, items, rows, todayState(day, lists, items, rows, progress.associate { it.runId to it.answered }))
         }
     }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(replayExpirationMillis = 0), null)
@@ -135,7 +135,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(replayExpirationMillis = 0), null)
 
     val year: StateFlow<YearState?> = day.filterNotNull().flatMapLatest { day ->
-        combine(store.lists.watchChecklists(), store.lists.watchItems(), store.history.watchToday(day.today, day.engine.dayStart(day.today))) { lists, items, rows ->
+        combine(store.lists.watchChecklists(), store.lists.watchItems(), store.history.watchToday(day.today, day.engine.dayStart(day.today), day.startedAt)) { lists, items, rows ->
             yearState(day, lists, items, rows)
         }
     }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(replayExpirationMillis = 0), null)

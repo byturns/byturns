@@ -98,6 +98,16 @@ class ComingUpTest {
         assertEquals(emptyList<String>(), april.earlier.names())
     }
 
+    @Test fun oneMarkedNotDoneStaysPutUntilTheNextDay() = runTest {
+        make()
+        month("2027-03-13T10:00Z")
+        mark("fridge", Outcome.NOT_DONE)
+        assertEquals(setOf("fridge", "goals"), month("2027-03-13T11:00Z").open.names().toSet())
+        val next = month("2027-03-14T10:00Z")
+        assertEquals(listOf("goals"), next.open.names() - "windows")
+        assertEquals(listOf("fridge"), next.earlier.names())
+    }
+
     @Test fun whatIsOverdueFromAnEarlierMonthComesFirst() = runTest {
         make()
         val june = month("2027-06-02T10:00Z")

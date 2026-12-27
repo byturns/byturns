@@ -59,7 +59,7 @@ class ProcedureStateTest {
         )
     }
     private suspend fun today() = todayState(
-        day(), store.lists.checklists(), store.lists.watchItems().first(), store.history.watchToday(day().today, day().engine.dayStart(day().today)).first(),
+        day(), store.lists.checklists(), store.lists.watchItems().first(), store.history.watchToday(day().today, day().engine.dayStart(day().today), day().engine.dayStart(day().today).atZone(now.zone).toInstant()).first(),
         store.runs.watchProgress().first().associate { it.runId to it.answered },
     )
     private suspend fun answer(state: ChecklistState, vararg answers: Pair<String, Outcome>) = store.markSteps(state.run!!, answers.associate { (name, outcome) -> state.rows.single { it.item.text == name }.item.id to outcome })

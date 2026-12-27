@@ -64,7 +64,7 @@ A **+** button sits above the bar on the first three tabs: one item, paste a lis
 - **A finished procedure** opens as a record: when it was finished, and what was done, skipped or not done. A step can still be corrected. "Start again" is in the menu.
 - **A rotation** is procedures that take turns, such as one room a month. The item shows whose turn it is. The turn moves on when it is done or skipped, and stays when it is missed. Its screen shows the order, when each last had its turn, "Skip this turn" and "Open steps". Procedures can be reordered, added and taken out.
 - **Lists** has a group each for procedures and rotations, at the bottom.
-- **Not done during the day:** pressing and holding any item that is due offers "Not done" beside "Skip this time", for something that won't happen today. It can be taken back.
+- **Not done during the day:** pressing and holding any item that is due offers "Not done" beside "Skip this time", for something that won't happen today. It stays in place in grey until the day ends, and can be taken back.
 
 ### Focus (to come)
 

@@ -40,7 +40,7 @@ class WholeListTest {
     }
     private suspend fun today(): TodayState {
         val day = store.keeper.engine().let { Day(it, it.dayOf(now.toLocalDateTime()), now.toLocalDateTime()) }
-        return todayState(day, store.lists.checklists(), store.lists.watchItems().first(), store.history.watchToday(day.today, day.engine.dayStart(day.today)).first())
+        return todayState(day, store.lists.checklists(), store.lists.watchItems().first(), store.history.watchToday(day.today, day.engine.dayStart(day.today), day.engine.dayStart(day.today).atZone(now.zone).toInstant()).first())
     }
     private suspend fun outcome(item: String) = store.history.forItem(item).single().outcome
 
@@ -73,7 +73,7 @@ class WholeListTest {
 
     private suspend fun week(): WeekState {
         val day = store.keeper.engine().let { Day(it, it.dayOf(now.toLocalDateTime()), now.toLocalDateTime()) }
-        return weekState(day, store.lists.checklists(), store.lists.watchItems().first(), store.history.watchToday(day.today, day.engine.dayStart(day.today)).first(), today())
+        return weekState(day, store.lists.checklists(), store.lists.watchItems().first(), store.history.watchToday(day.today, day.engine.dayStart(day.today), day.engine.dayStart(day.today).atZone(now.zone).toInstant()).first(), today())
     }
     private fun List<ItemRow>.names() = map { it.item.id }.toSet()
 
