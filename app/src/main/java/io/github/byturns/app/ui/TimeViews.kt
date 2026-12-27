@@ -15,12 +15,18 @@ import io.github.byturns.app.data.Section
 import io.github.byturns.app.data.StepTime
 import io.github.byturns.app.schedule.RotationQueue
 import io.github.byturns.app.schedule.ScheduleEngine
+import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
+import java.time.ZoneId
 
 /** What is due, gathered from every checklist. Worked out here, away from the screens, so it can be tested on any date. */
 
-data class Day(val engine: ScheduleEngine, val today: LocalDate, val now: LocalDateTime)
+/** @property startedAt when today began, in the phone's time zone. */
+data class Day(
+    val engine: ScheduleEngine, val today: LocalDate, val now: LocalDateTime,
+    val startedAt: Instant = engine.dayStart(today).atZone(ZoneId.systemDefault()).toInstant(),
+)
 
 data class ListGroup(val checklist: Checklist, val rows: List<ItemRow>) {
     val done get() = rows.count { it.isDone }
@@ -120,7 +126,7 @@ fun todayState(day: Day, lists: List<Checklist>, items: List<Item>, rows: List<O
         // One done ahead of its day belongs to that day, on This week.
         .filter { it.item.checklistId in live && it.occurrence!!.dueDate <= day.today }
         // A monthly item from an earlier week is still open, but only comes back here in the last week it can be done.
-        .filter { it.overdue || it.isDone || it.occurrence!!.dueDate >= weekStart || it.occurrence.periodEnd <= nextWeek }
+        .filter { it.overdue || it.isDone || it.isNotDone || it.occurrence!!.dueDate >= weekStart || it.occurrence.periodEnd <= nextWeek }
     val (overdue, open) = shown.partition { it.overdue }
     val (due, stillOpen) = open.partition { it.occurrence!!.dueDate == day.today && !it.item.schedule.anyDay }
     return TodayState(day.today, overdue, due.inLists(lists, items), stillOpen.inLists(lists, items), lists.associateBy { it.id }, day.engine)

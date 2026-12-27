@@ -78,8 +78,9 @@ fun monthState(day: Day, lists: List<Checklist>, items: List<Item>, rows: List<O
                 row.dueDate == day.today && !item.schedule.anyDay && row.outcome != Outcome.SKIPPED -> dueToday += line
                 // One that stays open for longer, such as a yearly one, comes back in the last month it can be done.
                 row.outcome == Outcome.OPEN -> if (row.dueDate >= month.atDay(1) || row.periodEnd <= nextMonth) open += line
-                // Ticked today, it stays where it was.
+                // Ticked or marked not done today, it stays where it was.
                 row.dueDate <= day.today && row.doneAt != null && row.doneAt >= dayStart -> open += line
+                row.outcome == Outcome.NOT_DONE && row.state.changedAt >= day.startedAt && (row.periodEnd > dayStart || item.keepUntilDone) -> open += line
                 else -> earlier += line
             }
         }

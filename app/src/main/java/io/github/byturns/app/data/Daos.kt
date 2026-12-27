@@ -141,9 +141,17 @@ interface OccurrenceDao {
     @Query("SELECT MAX(changed_at) FROM occurrences")
     fun watchLastChange(): Flow<Instant?>
 
-    /** Everything Today and This week can show: what is open, due today, done today, or done ahead of its day. */
-    @Query("SELECT * FROM occurrences WHERE deleted_at IS NULL AND (outcome = 'OPEN' OR due_date >= :today OR done_at >= :dayStart) ORDER BY due_date")
-    fun watchToday(today: LocalDate, dayStart: LocalDateTime): Flow<List<Occurrence>>
+    /**
+     * Everything Today and This week can show: what is open, due today, done today, or done ahead of its day. Also what the
+     * user marked not done today, but not what became so because its time ran out.
+     *
+     * @param startedAt the same moment as [dayStart].
+     */
+    @Query(
+        "SELECT * FROM occurrences WHERE deleted_at IS NULL AND (outcome = 'OPEN' OR due_date >= :today OR done_at >= :dayStart " +
+            "OR (outcome = 'NOT_DONE' AND changed_at >= :startedAt AND (period_end > :dayStart OR item_id IN (SELECT id FROM items WHERE keep_until_done)))) ORDER BY due_date",
+    )
+    fun watchToday(today: LocalDate, dayStart: LocalDateTime, startedAt: Instant): Flow<List<Occurrence>>
 
     /** Everything Month can show: what is open, and what was due or done since [from]. */
     @Query("SELECT * FROM occurrences WHERE deleted_at IS NULL AND (outcome = 'OPEN' OR due_date >= :from OR done_at >= :start) ORDER BY due_date")
