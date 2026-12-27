@@ -67,6 +67,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.core.content.edit
 import androidx.lifecycle.Lifecycle
@@ -76,7 +77,10 @@ import io.github.byturns.app.R
 import io.github.byturns.app.data.Checklist
 import io.github.byturns.app.data.ChecklistKind
 import io.github.byturns.app.data.HistoryKeeper
+import io.github.byturns.app.data.Hold
 import io.github.byturns.app.data.Item
+import io.github.byturns.app.focus.FocusSettings
+import io.github.byturns.app.focus.HoldSound
 import io.github.byturns.app.data.Reminder
 import io.github.byturns.app.data.Schedule
 import io.github.byturns.app.data.isSet
@@ -161,6 +165,8 @@ fun EditItemScreen(itemId: String?, listId: String?, model: AppViewModel, nav: N
     val schedule = rememberSaveable(list.isRoutine, saver = ScheduleForm.Saver) {
         ScheduleForm(old?.schedule ?: if (list.isRoutine) Schedule() else Schedule("FREQ=DAILY"), list.isRoutine)
     }
+    var holdFor by rememberSaveable { mutableStateOf(old?.hold?.seconds?.toString().orEmpty()) }
+    var holdTimes by rememberSaveable { mutableStateOf(old?.hold?.rounds?.toString().orEmpty()) }
     // "p/" or "r/", then the ID of the procedure or rotation it opens.
     var opens by rememberSaveable { mutableStateOf(old?.opensProcedureId?.let { "p/$it" } ?: old?.opensRotationId?.let { "r/$it" }) }
     val rotations = model.rotations.collectAsStateWithLifecycle().value.orEmpty()
@@ -173,6 +179,7 @@ fun EditItemScreen(itemId: String?, listId: String?, model: AppViewModel, nav: N
         val item = base.copy(
             checklistId = list.id, sectionId = sectionId?.takeIf { id -> sections?.any { it.id == id } != false }, text = text.trim().ifEmpty { base.text }, note = note.trim(),
             isKey = isKey, keepUntilDone = keep, schedule = schedule.applyTo(base.schedule, list.isRoutine, today), reminder = reminder,
+            hold = if (list.isProcedure) readHold(holdFor, holdTimes) ?: base.hold else Hold(),
             opensProcedureId = opens?.takeIf { it.startsWith("p/") }?.drop(2), opensRotationId = opens?.takeIf { it.startsWith("r/") }?.drop(2),
         )
         if (reminder.isSet && reminder != base.reminder) model.reminderQuestion.value = ReminderQuestion.NOTIFICATIONS
@@ -202,6 +209,7 @@ fun EditItemScreen(itemId: String?, listId: String?, model: AppViewModel, nav: N
         if (!list.isProcedure) TimeField(schedule)
         // A routine's own time counts for the items that follow it.
         if (!list.isProcedure) ReminderField(reminder, schedule.time != null || (list.isRoutine && schedule.pattern.repeat == Repeat.WITH_ROUTINE && list.schedule.time != null)) { reminder = it }
+        if (list.isProcedure) HoldFields(holdFor, holdTimes, { holdFor = it }, { holdTimes = it })
         if (old != null) Column(Modifier.fillMaxWidth().clickable(role = Role.Button) { save(); nav.renew(); nav.open("history/${old.id}") }.padding(vertical = 12.dp)) {
             Text(stringResource(R.string.history), style = MaterialTheme.typography.bodyLarge)
             Text(stringResource(R.string.history_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -290,6 +298,18 @@ fun SettingsScreen(look: Look, model: AppViewModel, nav: Navigator) = Scaffold(t
         }
         val reminders = allowedNow(model)
         ValueRow(R.string.reminders, stringResource(if (!reminders.notifications) R.string.notifications_off else if (reminders.all) R.string.reminders_ok else R.string.reminders_may_be_late)) { nav.open(Navigator.REMINDERS) }
+        model.focusSettings.collectAsStateWithLifecycle().value?.let { focus ->
+            FieldLabel(R.string.focus_timer)
+            val none = stringResource(R.string.none)
+            val never = stringResource(R.string.never)
+            val ready = listOf(0, 5, 10, 20).map { it to if (it == 0) none else pluralStringResource(R.plurals.hold_seconds, it, it) }
+            val every = listOf(0, 5, 10, 15, 30).map { it to if (it == 0) never else pluralStringResource(R.plurals.hold_seconds, it, it) }
+            val sounds = listOf(HoldSound.VOICE to R.string.sound_voice, HoldSound.BEEPS to R.string.sound_beeps, HoldSound.BUZZ to R.string.sound_buzz).map { (sound, label) -> sound to stringResource(label) }
+            Choice(R.string.ready_time, ready.toMap()[focus.ready].orEmpty(), ready) { save(FocusSettings.READY, it.toString()) }
+            Choice(R.string.tell_me_every, every.toMap()[focus.every].orEmpty(), every) { save(FocusSettings.EVERY, it.toString()) }
+            Choice(R.string.tell_me_with, sounds.toMap().getValue(focus.sound), sounds) { save(FocusSettings.SOUND, it.name) }
+            SwitchRow(R.string.starts_next, R.string.starts_next_note, focus.startsNext) { save(FocusSettings.STARTS_NEXT, it.toString()) }
+        }
         FieldLabel(R.string.your_data)
         val backups by model.backups.state.collectAsStateWithLifecycle()
         ValueRow(R.string.backups, stringResource(if (backups.failed) R.string.backup_failed else if (backups.folder == null) R.string.backups_off else R.string.backups_note)) { nav.open(Navigator.BACKUPS) }
@@ -368,6 +388,29 @@ private fun SwitchRow(@StringRes title: Int, @StringRes note: Int, on: Boolean, 
         Text(stringResource(note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
     Switch(on, null)
+}
+
+/** Null if it can't be right. With no length there is no timer, whatever the times say. */
+internal fun readHold(seconds: String, times: String): Hold? {
+    if (seconds.isBlank()) return Hold()
+    val length = seconds.toIntOrNull()?.takeIf { it in 1..Hold.MOST_SECONDS } ?: return null
+    if (times.isBlank()) return Hold(length)
+    return times.toIntOrNull()?.takeIf { it in 1..Hold.MOST_ROUNDS }?.let { Hold(length, it.takeIf { n -> n > 1 }) }
+}
+
+@Composable
+private fun HoldFields(seconds: String, times: String, onSeconds: (String) -> Unit, onTimes: (String) -> Unit) = Column(Modifier.fillMaxWidth().padding(top = 8.dp)) {
+    val wrong = readHold(seconds, times) == null
+    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        for ((label, value, onChange) in listOf(Triple(R.string.hold_for, seconds, onSeconds), Triple(R.string.hold_how_often, times, onTimes))) OutlinedTextField(
+            value, { typed -> onChange(typed.filter { it in '0'..'9' }.take(4)) }, Modifier.weight(1f), label = { Text(stringResource(label)) }, singleLine = true,
+            isError = wrong, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+        )
+    }
+    Text(
+        if (wrong) stringResource(R.string.hold_wrong, Hold.MOST_SECONDS, Hold.MOST_ROUNDS) else stringResource(R.string.hold_note),
+        Modifier.padding(top = 4.dp), style = MaterialTheme.typography.bodySmall, color = if (wrong) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+    )
 }
 
 /** A row that shows its value, and opens a list of choices. */

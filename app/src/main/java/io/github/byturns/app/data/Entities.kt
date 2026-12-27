@@ -126,6 +126,17 @@ data class Reminder(
 
 val Reminder.isSet get() = minutesBefore != null || time != null
 
+/** How long to hold a step, and how many times: once for each side, or a few rounds. With no length, there is no timer. */
+data class Hold(@ColumnInfo(name = "hold_seconds") val seconds: Int? = null, @ColumnInfo(name = "hold_rounds") val rounds: Int? = null) {
+    companion object {
+        const val MOST_SECONDS = 3600
+        const val MOST_ROUNDS = 20
+    }
+}
+
+val Hold.isSet get() = seconds != null
+val Hold.times get() = rounds ?: 1
+
 /** The item's own time, or its routine's if it follows it. */
 fun Item.timeIn(list: Checklist): LocalTime? = schedule.time ?: list.schedule.time.takeIf { list.kind == ChecklistKind.ROUTINE && schedule.rule == null }
 
@@ -155,6 +166,8 @@ data class Item(
     @ColumnInfo(name = "opens_rotation_id") val opensRotationId: String? = null,
     /** In small letters, with a space between them. Read from text already; the screens don't use them yet. */
     @ColumnInfo(name = "tags", defaultValue = "") val tags: String = "",
+    /** Only for a step in a procedure. */
+    @Embedded val hold: Hold = Hold(),
     @Embedded val state: RowState,
 ) {
     val tagList get() = tags.split(' ').filter { it.isNotEmpty() }

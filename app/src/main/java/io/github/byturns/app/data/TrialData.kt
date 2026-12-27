@@ -27,7 +27,7 @@ object TrialData {
         }
         store.saveItem(Item(checklistId = chores.id, text = "Change the toothbrush head", note = "Spares are in the bathroom drawer", position = 0, schedule = Schedule("FREQ=MONTHLY", start, anyDay = true), state = unsaved))
         val rooms = listOf("Kitchen" to listOf("Clear the worktops", "Wipe the hob", "Mop"), "Bathroom" to listOf("Scrub the bath", "Clean the mirror")).map { (name, steps) -> procedure(store, name, steps) }
-        val stretching = procedure(store, "Stretching", listOf("Calves", "Hips", "Shoulders", "Wrists"))
+        val stretching = procedure(store, "Stretching", listOf("Calves", "Hips", "Shoulders", "Wrists"), mapOf("Calves" to Hold(20, 2), "Hips" to Hold(20)))
         val rotation = Rotation(name = "Rooms", state = unsaved)
         store.saveRotation(rotation, rooms)
         store.saveItem(Item(checklistId = chores.id, text = "Clean a room", position = 0, schedule = Schedule("FREQ=DAILY", start), opensRotationId = rotation.id, state = unsaved))
@@ -43,10 +43,10 @@ object TrialData {
         store.bringUpToDate()
     }
 
-    private suspend fun procedure(store: Store, name: String, steps: List<String>): String {
+    private suspend fun procedure(store: Store, name: String, steps: List<String>, holds: Map<String, Hold> = emptyMap()): String {
         val list = Checklist(name = name, kind = ChecklistKind.PROCEDURE, colour = "mauve", position = 0, state = unsaved)
         store.saveChecklist(list)
-        for (step in steps) store.saveItem(Item(checklistId = list.id, text = step, position = 0, state = unsaved))
+        for (step in steps) store.saveItem(Item(checklistId = list.id, text = step, position = 0, hold = holds[step] ?: Hold(), state = unsaved))
         return list.id
     }
 }

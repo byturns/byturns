@@ -57,7 +57,7 @@ A **+** button sits above the bar on the first three tabs: one item, paste a lis
 ### Procedures and rotations
 
 - **A procedure** is a list of steps with no day of its own. An item opens it, or it is opened from Lists. On Today it is one row: the box ticks all of it, for a day it was done without the app, and the name opens the steps. Once started, the row says "3 of 8 steps".
-- **The whole list is its main screen.** Steps can be ticked in any order, and have sections like any checklist. **Focus** (to come) shows one step at a time. There is no setting for which to use, as both are always there.
+- **The whole list is its main screen.** Steps can be ticked in any order, and have sections like any checklist. **Focus** shows one step at a time. There is no setting for which to use, as both are always there.
 - **Each step** is done, skipped or not done, and keeps its own history. Pressing and holding offers "Skip this time" and "Not done".
 - **Finishing:** once every step has an answer, it finishes by itself. **Finish** with some left blank names them and asks: "I did them" (done), "I didn't do them" (not done), "I couldn't do them" (skipped), or go back. It never guesses, as "couldn't" and "didn't" mean different things later.
 - **What it counts as:** done if any step was done; otherwise not done if any step was not done; otherwise skipped. One left half done keeps its place until its time is up, and is then not done.
@@ -66,12 +66,14 @@ A **+** button sits above the bar on the first three tabs: one item, paste a lis
 - **Lists** has a group each for procedures and rotations, at the bottom.
 - **Not done during the day:** pressing and holding any item that is due offers "Not done" beside "Skip this time", for something that won't happen today. It stays in place in grey until the day ends, and can be taken back.
 
-### Focus (to come)
+### Focus
 
 - One step fills the screen, with **Done** as the largest button, then **Skip** and **Not done**. It starts at the first step with no answer, and leaving it goes back to the list with everything kept.
+- It is there for procedures, and for a routine's items that are due. A recurring list isn't gone through in one go, so it has none.
+- After an answer it goes to the next step without one. After the last, a procedure with blanks asks the Finish question. An item that opens a procedure has "Open steps".
 - **Swiping** left or right looks at other steps and marks nothing. Small arrows do the same, for anyone who can't swipe.
-- **Timer**, for a step with a length: a countdown to get ready, then it counts up while the step is held, once for each side or round. It waits for Done.
-- **Sounds:** a spoken count with beeps, beeps only, or a buzz. The end has its own sound. With no voice on the phone, it beeps.
+- **Timer**, for a step with a length: a countdown to get ready, then it counts up while the step is held, once for each side or round. It waits for Done. The length and how many times are set on the step, and can be written as text (`!hold-2x60s`). The screen stays on, and the timer pauses if the app is left, as Android may stop an app that is out of sight.
+- **Sounds:** a spoken count with beeps, beeps only, or a buzz. The end has its own sound. With no voice on the phone, it beeps. The phone buzzes with all three. They follow the media volume, and music gets quieter for a moment.
 - **Settings**, once for the whole app: get-ready time (10 seconds), how often it speaks or beeps (10 seconds), the sound, and whether the next step's countdown starts by itself after Done (on).
 - Looking at another step doesn't stop a timer. A label at the top shows it, and leads back to its step.
 

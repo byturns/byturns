@@ -7,6 +7,7 @@ import io.github.byturns.app.backup.HistoryCsv
 import io.github.byturns.app.data.ByturnsDatabase
 import io.github.byturns.app.data.Checklist
 import io.github.byturns.app.data.ChecklistKind
+import io.github.byturns.app.data.Hold
 import io.github.byturns.app.data.Item
 import io.github.byturns.app.data.Outcome
 import io.github.byturns.app.data.Rotation
@@ -174,10 +175,22 @@ class ProcedureStateTest {
         store.replaceWith(BackupFile.read(StringReader(file)))
         assertEquals(1, shown("Stretching", "Stretch").done)
         // One made before there were runs restores as well.
-        val older = file.replace(Regex("\"runs\":\\[.*?],\"run_steps\":\\[.*?],"), "").replace("\"schema\":4", "\"schema\":3")
+        val older = file.replace(Regex("\"runs\":\\[.*?],\"run_steps\":\\[.*?],"), "").replace("\"schema\":${ByturnsDatabase.VERSION}", "\"schema\":3")
         assertFalse("run_steps" in older)
         store.replaceWith(BackupFile.read(StringReader(older)))
         assertEquals(0, shown("Stretching", "Stretch").done)
         assertEquals(3, shown("Stretching", "Stretch").total)
+    }
+
+    @Test fun holdTimesComeInAndGoOutAsText() = runTest {
+        paste("# Stretching !procedure\nCalves !hold-2x60s\n> Knee bent\nHips !hold-45s\nWrists")
+        assertEquals(listOf(Hold(60, 2), Hold(45), Hold()), store.lists.items().map { it.hold })
+        val list = store.lists.checklists().single()
+        val text = day().let { TextFormat.write(listOf(ListContents(list, emptyList(), store.lists.items())), "x", it.today, it.engine) }
+        assertTrue(text, "Calves !hold-2x60s\n> Knee bent\nHips !hold-45s\nWrists\n" in text)
+        // Pasting a name alone changes nothing; a new length changes only that.
+        paste("# Stretching !procedure\nCalves\nHips !hold-30s")
+        assertEquals(listOf(Hold(60, 2), Hold(30), Hold()), store.lists.items().map { it.hold })
+        assertEquals(listOf(1 to Problem.ONLY_STEPS_HOLD), plan("# Morning every day\nPlank !hold-60s").bad.map { it.line to it.bad.problem })
     }
 }

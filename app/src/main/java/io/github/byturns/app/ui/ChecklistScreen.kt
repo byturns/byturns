@@ -7,6 +7,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -110,9 +111,14 @@ fun ChecklistScreen(id: String, occurrenceId: String?, model: AppViewModel, nav:
             if (!reordering && !isProcedure) FloatingActionButton({ nav.open("newItem/$id") }) { Icon(painterResource(R.drawable.ic_add), stringResource(R.string.new_item)) }
         },
         bottomBar = {
-            if (!reordering && state.run?.outcome == Outcome.OPEN && state.rows.isNotEmpty()) Button(
-                { finishing = true }, Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 18.dp, vertical = 10.dp),
-            ) { Text(stringResource(R.string.finish)) }
+            // Only while there is something to answer. A recurring list is not gone through in one go, so it has neither.
+            val open = if (state.run != null) state.run.outcome == Outcome.OPEN else list.isRoutine
+            if (!reordering && open && state.focusRows.any { it.isBlank }) Row(
+                Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 18.dp, vertical = 10.dp), Arrangement.spacedBy(10.dp),
+            ) {
+                if (state.run != null && state.rows.any { it.isAnswered }) OutlinedButton({ finishing = true }, Modifier.weight(1f)) { Text(stringResource(R.string.finish)) }
+                Button({ nav.open("focus/$id/${occurrenceId.orEmpty()}") }, Modifier.weight(1f)) { Text(stringResource(R.string.focus)) }
+            }
         },
         snackbarHost = { SnackbarHost(undo.host) },
     ) { padding ->
@@ -154,7 +160,7 @@ fun AnswerDialog(blank: List<ItemRow>, @PluralsRes title: Int, answers: List<Out
 )
 
 /** Saves the same answer for some steps, as one change. */
-private fun AppViewModel.markSteps(state: ChecklistState, rows: List<ItemRow>, outcome: Outcome) {
+internal fun AppViewModel.markSteps(state: ChecklistState, rows: List<ItemRow>, outcome: Outcome) {
     val run = state.run ?: return
     launch { store.markSteps(run, rows.associate { it.item.id to outcome }) }
 }

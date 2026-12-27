@@ -27,6 +27,8 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
+import io.github.byturns.app.focus.FocusSettings
+import io.github.byturns.app.focus.HoldClock
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flatMapLatest
@@ -80,6 +82,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     val store = (app as ByturnsApp).store
     val backups = (app as ByturnsApp).backups
     val reminders = (app as ByturnsApp).reminders
+
+    /** The timer in Focus. */
+    val clock = HoldClock(app, viewModelScope)
+    val focusSettings: StateFlow<FocusSettings?> = store.lists.watchSettings().map { FocusSettings.of(it) }.shared()
+
+    override fun onCleared() = clock.close()
 
     /** The question about reminders now on screen. */
     val reminderQuestion = MutableStateFlow<ReminderQuestion?>(null)

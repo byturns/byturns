@@ -384,6 +384,51 @@
         <item quantity="one">%d step</item>
         <item quantity="other">%d steps</item>
     </plurals>
+    <!-- Focus: one step at a time, with a timer for a step that is held -->
+    <string name="focus">Focus</string>
+    <string name="back_to_list">Back to the list</string>
+    <string name="skip">Skip</string>
+    <string name="step_before">Step before</string>
+    <string name="step_after">Next step</string>
+    <string name="last_step">Last step</string>
+    <plurals name="hold_seconds">
+        <item quantity="one">%d second</item>
+        <item quantity="other">%d seconds</item>
+    </plurals>
+    <!-- How many times, then how long, such as "2 × 60 seconds" -->
+    <string name="hold_times">%1$d × %2$s</string>
+    <!-- Also spoken when a hold starts -->
+    <string name="say_hold">Hold</string>
+    <string name="get_ready">Get ready</string>
+    <!-- Between two sides or rounds -->
+    <string name="get_ready_again">Switch</string>
+    <string name="paused">Paused</string>
+    <string name="tap_to_start">Tap to start</string>
+    <string name="tap_to_start_times">Tap to start · %1$d times</string>
+    <string name="tap_to_repeat">Tap to repeat</string>
+    <!-- "Hold · 1 of 2" -->
+    <string name="round_of">%1$s · %2$d of %3$d</string>
+    <!-- A step\'s name, and where its timer is, shown while another step is on screen -->
+    <string name="timer_ready">%1$s · ready in %2$d</string>
+    <string name="timer_holding">%1$s · hold %2$d</string>
+    <string name="timer_paused">%1$s · paused at %2$d</string>
+    <string name="timer_ended">%1$s · held</string>
+    <string name="hold_for">Hold for (seconds)</string>
+    <string name="hold_how_often">How many times</string>
+    <string name="hold_note">For a stretch or anything timed. Focus counts it for you, once for each side or round.</string>
+    <string name="hold_wrong">From 1 to %1$d seconds, and 1 to %2$d times</string>
+    <string name="focus_timer">Timer in Focus</string>
+    <string name="ready_time">Time to get ready</string>
+    <string name="tell_me_every">Tell me every</string>
+    <string name="tell_me_with">Tell me with</string>
+    <string name="none">None</string>
+    <string name="never">Never</string>
+    <string name="sound_voice">Spoken count and beeps</string>
+    <string name="sound_beeps">Beeps only</string>
+    <string name="sound_buzz">Buzz only</string>
+    <string name="starts_next">Start the next timer by itself</string>
+    <string name="starts_next_note">After you mark a step, if the next one has a timer</string>
+    <string name="bad_hold">Only a step in a procedure can have a hold time.</string>
     <!-- How many steps have an answer, such as "3 of 8 steps". The number of steps in all decides singular or plural. -->
     <plurals name="steps_answered">
         <item quantity="one">%1$d of %2$d step</item>

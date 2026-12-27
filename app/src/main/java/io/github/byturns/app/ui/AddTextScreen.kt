@@ -219,6 +219,7 @@ private fun PlannedItem.changes(old: Item, list: PlannedList): List<String> {
         if (item.reminder != old.reminder) stringResource(R.string.reminder_line, item.reminder.inWords(item.timeIn(list.checklist) != null)) else null,
         if (item.isKey != old.isKey) stringResource(R.string.key_item_title) else null,
         if (item.keepUntilDone != old.keepUntilDone) stringResource(R.string.keep_title) else null,
+        if (item.hold != old.hold) item.hold.inWords() else null,
         if (item.tags != old.tags) item.tagList.joinToString(" ") { "#$it" } else null,
         if (opens != null && (item.opensProcedureId != old.opensProcedureId || item.opensRotationId != old.opensRotationId)) stringResource(R.string.opens_name, opens) else null,
         if (item.sectionId != old.sectionId) list.sections.find { it.section?.id == item.sectionId }?.section?.let { stringResource(R.string.moves_to, it.name) } else null,
@@ -228,7 +229,7 @@ private fun PlannedItem.changes(old: Item, list: PlannedList): List<String> {
 
 @Composable
 private fun PlannedItem.whole(list: Checklist): String { val inRoutine = list.isRoutine; return listOfNotNull(
-    if (list.isProcedure) stringResource(R.string.a_step) else item.schedule.inWords(inRoutine), opens?.let { stringResource(R.string.opens_name, it) }, item.tagList.joinToString(" ") { "#$it" }.ifEmpty { null },
+    if (list.isProcedure) listOfNotNull(stringResource(R.string.a_step), item.hold.inWords()).joinToString(" · ") else item.schedule.inWords(inRoutine), opens?.let { stringResource(R.string.opens_name, it) }, item.tagList.joinToString(" ") { "#$it" }.ifEmpty { null },
     if (item.keepUntilDone && item.schedule.pattern(inRoutine).repeat != Repeat.ONCE) stringResource(R.string.keep_title) else null,
     if (item.reminder.isSet) stringResource(R.string.reminder_line, item.reminder.inWords(item.timeIn(list) != null)) else null,
 ).joinToString(" · ") }
@@ -313,6 +314,7 @@ private fun Line.Bad.inWords(): String = when (problem) {
     Problem.NEEDS_TIME -> stringResource(R.string.bad_needs_time)
     Problem.NOTE_ALONE -> stringResource(R.string.bad_note_alone)
     Problem.ROUTINE_NEEDS_DAYS -> stringResource(R.string.bad_routine_days)
+    Problem.ONLY_STEPS_HOLD -> stringResource(R.string.bad_hold)
     Problem.STEP_HAS_NO_DAYS -> stringResource(R.string.bad_step_days)
     Problem.NO_SUCH_PROCEDURE -> stringResource(R.string.bad_no_procedure, word)
 }

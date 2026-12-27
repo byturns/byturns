@@ -85,7 +85,8 @@ fun ItemRow.stepsInWords(): String? {
 fun aboutStep(row: ItemRow, details: Boolean): About {
     val status = row.occurrence?.outcome?.takeIf { it == Outcome.SKIPPED || it == Outcome.NOT_DONE }?.let { stringResource(it.label()) }
     val note = row.item.note.trim().ifEmpty { null }
-    return if (details) About(listOfNotNull(status?.let { AboutLine(it) }, note?.let { AboutLine(text = it) }), wholeNote = true) else About.line(status, row.item.prompt)
+    val hold = row.item.hold.inWords()
+    return if (details) About(listOfNotNull(status?.let { AboutLine(it) }, hold?.let { AboutLine(text = it) }, note?.let { AboutLine(text = it) }), wholeNote = true) else About.line(status, listOfNotNull(hold, row.item.prompt).joinToString(" · ").ifEmpty { null })
 }
 
 /** The same lines in the same order on every screen. */
