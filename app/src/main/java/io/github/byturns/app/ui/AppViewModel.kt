@@ -126,6 +126,20 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(replayExpirationMillis = 0), null)
 
+    /** Like [week], only worked out while it is on screen. */
+    val month: StateFlow<MonthState?> = day.filterNotNull().flatMapLatest { day ->
+        val first = day.today.withDayOfMonth(1)
+        combine(store.lists.watchChecklists(), store.lists.watchItems(), store.history.watchSince(first, day.engine.dayStart(first)), store.runs.watchProgress()) { lists, items, rows, progress ->
+            monthState(day, lists, items, rows, progress.associate { it.runId to it.answered })
+        }
+    }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(replayExpirationMillis = 0), null)
+
+    val year: StateFlow<YearState?> = day.filterNotNull().flatMapLatest { day ->
+        combine(store.lists.watchChecklists(), store.lists.watchItems(), store.history.watchToday(day.today, day.engine.dayStart(day.today))) { lists, items, rows ->
+            yearState(day, lists, items, rows)
+        }
+    }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(replayExpirationMillis = 0), null)
+
     /** Whether every item shows all it has: for reviewing. The same on every screen. */
     val showDetails = store.lists.watchSettings().map { all -> all.any { it.name == SHOW_DETAILS && it.value == "true" } }.shared()
 

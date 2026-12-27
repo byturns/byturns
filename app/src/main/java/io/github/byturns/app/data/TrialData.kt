@@ -21,9 +21,11 @@ object TrialData {
         }
         val chores = Checklist(name = "Chores", kind = ChecklistKind.RECURRING, colour = "green", position = 1, state = unsaved)
         store.saveChecklist(chores)
-        for ((text, rule) in listOf("Water the plants" to "FREQ=DAILY;INTERVAL=3", "Bins out" to "FREQ=WEEKLY;BYDAY=TU", "Clean the fridge" to "FREQ=MONTHLY;BYDAY=1SA")) {
+        for ((text, rule) in listOf("Water the plants" to "FREQ=DAILY;INTERVAL=3", "Bins out" to "FREQ=WEEKLY;BYDAY=TU", "Clean the fridge" to "FREQ=MONTHLY;BYDAY=1SA",
+            "Check the smoke alarm" to "FREQ=MONTHLY;BYMONTHDAY=28", "Change the water filter" to "FREQ=MONTHLY;INTERVAL=3;BYMONTHDAY=15", "Service the boiler" to "FREQ=YEARLY;BYMONTH=9;BYMONTHDAY=1")) {
             store.saveItem(Item(checklistId = chores.id, text = text, position = 0, schedule = Schedule(rule, start), state = unsaved))
         }
+        store.saveItem(Item(checklistId = chores.id, text = "Change the toothbrush head", note = "Spares are in the bathroom drawer", position = 0, schedule = Schedule("FREQ=MONTHLY", start, anyDay = true), state = unsaved))
         val rooms = listOf("Kitchen" to listOf("Clear the worktops", "Wipe the hob", "Mop"), "Bathroom" to listOf("Scrub the bath", "Clean the mirror")).map { (name, steps) -> procedure(store, name, steps) }
         val stretching = procedure(store, "Stretching", listOf("Calves", "Hips", "Shoulders", "Wrists"))
         val rotation = Rotation(name = "Rooms", state = unsaved)

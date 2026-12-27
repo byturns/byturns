@@ -76,6 +76,7 @@ class Navigator(start: List<String>) {
         const val TODAY = "today"
         const val WEEK = "week"
         const val LISTS = "lists"
+        const val SEARCH = "search"
         const val SETTINGS = "settings"
         const val BACKUPS = "backups"
         const val REMINDERS = "reminders"
@@ -164,6 +165,7 @@ fun AppUi(model: AppViewModel) {
                     "history" -> HistoryScreen(id, model, nav)
                     "newItem" -> EditItemScreen(null, id.ifEmpty { null }, model, nav, undo)
                     "addText" -> AddTextScreen(id, model, nav)
+                    Navigator.SEARCH -> SearchScreen(model, nav)
                     Navigator.REORDER_LISTS -> ReorderListsScreen(model, nav)
                     Navigator.REMINDERS -> RemindersScreen(model, nav)
                     Navigator.BACKUPS -> BackupScreen(model, nav)
@@ -178,7 +180,7 @@ private class Tab(val place: String, @param:StringRes val label: Int, val icon: 
 
 private val tabs = listOf(
     Tab(Navigator.TODAY, R.string.today, R.drawable.ic_check_circle),
-    Tab(Navigator.WEEK, R.string.this_week, R.drawable.ic_date_range),
+    Tab(Navigator.WEEK, R.string.coming_up, R.drawable.ic_date_range),
     Tab(Navigator.LISTS, R.string.lists, R.drawable.ic_list_alt),
 )
 
@@ -196,9 +198,11 @@ private fun Tabs(place: String, model: AppViewModel, nav: Navigator, undo: UndoB
     val lists by model.checklists.collectAsStateWithLifecycle()
     var adding by remember { mutableStateOf(false) }
     var markingRest by remember { mutableStateOf(false) }
-    val blank = when (place) {
-        Navigator.TODAY -> model.today.collectAsStateWithLifecycle().value?.blank
-        Navigator.WEEK -> model.week.collectAsStateWithLifecycle().value?.blank
+    var view by rememberSaveable { mutableStateOf(ComingView.WEEK) }
+    val inWeek = place == Navigator.WEEK && view == ComingView.WEEK
+    val blank = when {
+        place == Navigator.TODAY -> model.today.collectAsStateWithLifecycle().value?.blank
+        inWeek -> model.week.collectAsStateWithLifecycle().value?.blank
         else -> null
     }.orEmpty()
     var addingRotation by remember { mutableStateOf(false) }
@@ -209,15 +213,16 @@ private fun Tabs(place: String, model: AppViewModel, nav: Navigator, undo: UndoB
     }
     Scaffold(
         topBar = { 
-            val collapse = when (place) {
-                Navigator.TODAY -> collapseAll(model, AppViewModel.COLLAPSED_TODAY, model.today.collectAsStateWithLifecycle().value?.shownLists, model.collapsedToday)
-                Navigator.WEEK -> collapseAll(model, AppViewModel.COLLAPSED_WEEK, model.week.collectAsStateWithLifecycle().value?.shownLists, model.collapsedWeek)
-                else -> if (lists.orEmpty().size < 2) null else R.string.reorder_lists to { nav.open(Navigator.REORDER_LISTS) }
+            val collapse = when {
+                place == Navigator.TODAY -> collapseAll(model, AppViewModel.COLLAPSED_TODAY, model.today.collectAsStateWithLifecycle().value?.shownLists, model.collapsedToday)
+                inWeek -> collapseAll(model, AppViewModel.COLLAPSED_WEEK, model.week.collectAsStateWithLifecycle().value?.shownLists, model.collapsedWeek)
+                else -> if (place != Navigator.LISTS || lists.orEmpty().size < 2) null else R.string.reorder_lists to { nav.open(Navigator.REORDER_LISTS) }
             }
             val share = if (place != Navigator.LISTS || lists.isNullOrEmpty()) null else R.string.share_lists to { model.share(context, lists.orEmpty()) }
-            TabBar(tabs.first { it.place == place }.label, model, nav, *listOfNotNull(
+            val title = if (place == Navigator.WEEK) view.title() else stringResource(tabs.first { it.place == place }.label)
+            TabBar(title, place != Navigator.TODAY, model, nav, *listOfNotNull(
                 if (blank.isEmpty()) null else R.string.mark_rest to { markingRest = true },
-                if (place == Navigator.LISTS || collapse == null) null else finishedChoice(model), collapse, share, if (place == Navigator.LISTS) null else detailsChoice(model),
+                if (place == Navigator.LISTS || collapse == null) null else finishedChoice(model), collapse, share, if (place == Navigator.LISTS || view == ComingView.YEAR) null else detailsChoice(model),
             ).toTypedArray())
         },
         bottomBar = {
@@ -239,7 +244,7 @@ private fun Tabs(place: String, model: AppViewModel, nav: Navigator, undo: UndoB
     ) { padding ->
         when (place) {
             Navigator.TODAY -> TodayScreen(model, nav, Modifier.padding(padding))
-            Navigator.WEEK -> WeekScreen(model, nav, Modifier.padding(padding))
+            Navigator.WEEK -> ComingUpScreen(view, { view = it }, model, nav, Modifier.padding(padding))
             else -> ListsScreen(model, nav, Modifier.padding(padding))
         }
     }
