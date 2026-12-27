@@ -1,9 +1,11 @@
 package io.github.byturns.app.text
 
 import io.github.byturns.app.data.Checklist
+import io.github.byturns.app.data.Hold
 import io.github.byturns.app.data.Item
 import io.github.byturns.app.data.Reminder
 import io.github.byturns.app.data.isSet
+import io.github.byturns.app.data.times
 import io.github.byturns.app.data.Schedule
 import io.github.byturns.app.data.Section
 import io.github.byturns.app.schedule.ScheduleEngine
@@ -21,7 +23,7 @@ import java.time.LocalTime
 import java.time.MonthDay
 
 /** Why a line can't be added as it is. */
-enum class Problem { NOT_UNDERSTOOD, NEEDS_EVERY, NEEDS_NAME, NEEDS_DAY, NO_SUCH_DATE, DATE_PASSED, NEEDS_TIME, NOTE_ALONE, ROUTINE_NEEDS_DAYS, STEP_HAS_NO_DAYS, NO_SUCH_PROCEDURE }
+enum class Problem { NOT_UNDERSTOOD, NEEDS_EVERY, NEEDS_NAME, NEEDS_DAY, NO_SUCH_DATE, DATE_PASSED, NEEDS_TIME, NOTE_ALONE, ROUTINE_NEEDS_DAYS, STEP_HAS_NO_DAYS, ONLY_STEPS_HOLD, NO_SUCH_PROCEDURE }
 
 /** One line of text, as it was read. */
 sealed interface Line {
@@ -30,7 +32,7 @@ sealed interface Line {
     data class ListName(val name: String, val schedule: Schedule?, val isProcedure: Boolean = false) : Line
     data class SectionName(val name: String) : Line
     /** @property schedule null when the line gives neither a repeat nor a time. With only a time, its rule is null. @property opens the name of the procedure or rotation it opens. */
-    data class Entry(val text: String, val schedule: Schedule? = null, val isKey: Boolean = false, val keep: Boolean = false, val tags: List<String> = emptyList(), val reminder: Reminder = Reminder(), val opens: String? = null, val isProcedure: Boolean = false) : Line
+    data class Entry(val text: String, val schedule: Schedule? = null, val isKey: Boolean = false, val keep: Boolean = false, val tags: List<String> = emptyList(), val reminder: Reminder = Reminder(), val opens: String? = null, val isProcedure: Boolean = false, val hold: Hold = Hold()) : Line
     data class Note(val text: String) : Line
     /** @property word the part that wasn't understood. */
     data class Bad(val problem: Problem, val word: String = "", val isHeading: Boolean = false) : Line
@@ -61,6 +63,7 @@ object TextFormat {
     private val TAG = Regex("#\\p{L}[\\p{L}\\p{N}_-]*")
     private val FLAG = Regex("!\\p{L}[^\\s\"“”]*")
     private val REMIND = Regex("!remind(?:-(?:(\\d{1,4})(m|h)|(?:(\\d{1,2})d-)?(\\d{1,2}:\\d{2})))?")
+    private val HOLD = Regex("!hold-(?:(\\d{1,2})x)?(\\d{1,4})(s|m)")
     /** Everything after it is a name, so it comes last on its line. */
     private val OPENS = Regex("(.*?)\\s!opens(?:\\s+(.*))?", RegexOption.IGNORE_CASE)
     private val HEADING = Regex("(#+)(?:\\s+(.*))?")
@@ -99,6 +102,7 @@ object TextFormat {
         is Line.Entry -> when {
             read.tags.isNotEmpty() -> Line.Bad(Problem.NOT_UNDERSTOOD, "#" + read.tags.first(), isHeading = true)
             read.reminder.isSet -> Line.Bad(Problem.NOT_UNDERSTOOD, "!remind", isHeading = true)
+            read.hold.isSet -> Line.Bad(Problem.NOT_UNDERSTOOD, "!hold", isHeading = true)
             read.isKey || read.keep -> Line.Bad(Problem.NOT_UNDERSTOOD, if (read.isKey) "!key" else "!keep", isHeading = true)
             read.isProcedure -> if (read.schedule == null) Line.ListName(read.text, null, isProcedure = true) else Line.Bad(Problem.STEP_HAS_NO_DAYS, isHeading = true)
             read.schedule == null -> Line.ListName(read.text, null)
@@ -139,7 +143,7 @@ object TextFormat {
             left.indices.find { isTime(left.map(String::lowercase), it) }?.let { return Line.Bad(Problem.NOT_UNDERSTOOD, left[it]) }
             if (!isHeading && left.size > 1 && left.last().lowercase() in DAYS) return Line.Bad(Problem.NEEDS_EVERY, left.last())
         }
-        return Line.Entry(rest, schedule, marks.isKey, marks.keep, marks.tags, marks.reminder, isProcedure = marks.isProcedure)
+        return Line.Entry(rest, schedule, marks.isKey, marks.keep, marks.tags, marks.reminder, isProcedure = marks.isProcedure, hold = marks.hold)
     }
 
     private fun List<MatchResult>.wordAt(wrong: Reading.Wrong, text: String) = getOrNull(wrong.at)?.value ?: lastOrNull()?.value ?: text
@@ -153,9 +157,9 @@ object TextFormat {
         val marks = Marks()
         marks.takeFromEnd(marked.joinToString(" ")) ?: return marks.bad()
         if (name.isEmpty()) return Line.Bad(Problem.NEEDS_NAME)
-        if (words.isEmpty()) return Line.Entry(name, null, marks.isKey, marks.keep, marks.tags, marks.reminder, isProcedure = marks.isProcedure)
+        if (words.isEmpty()) return Line.Entry(name, null, marks.isKey, marks.keep, marks.tags, marks.reminder, isProcedure = marks.isProcedure, hold = marks.hold)
         return when (val reading = Reader(words.map(String::lowercase), today).read()) {
-            is Reading.Right -> Line.Entry(name, reading.schedule, marks.isKey, marks.keep, marks.tags, marks.reminder, isProcedure = marks.isProcedure)
+            is Reading.Right -> Line.Entry(name, reading.schedule, marks.isKey, marks.keep, marks.tags, marks.reminder, isProcedure = marks.isProcedure, hold = marks.hold)
             is Reading.Wrong -> if (reading.isMeant) Line.Bad(reading.problem, words.getOrElse(reading.at) { words.last() }) else null
         }
     }
@@ -180,14 +184,24 @@ object TextFormat {
         }
     }
 
+    /** !hold-60s, !hold-2x60s or !hold-1m. */
+    private fun readHold(mark: String): Hold? {
+        val (rounds, count, unit) = HOLD.matchEntire(mark.lowercase())?.destructured ?: return null
+        val hold = Hold(count.toInt() * if (unit == "m") 60 else 1, rounds.ifEmpty { null }?.toInt()?.takeIf { it != 1 })
+        return hold.takeIf { it.seconds in 1..Hold.MOST_SECONDS && it.times in 1..Hold.MOST_ROUNDS }
+    }
+
+    private fun write(hold: Hold): String? = hold.seconds?.let { "!hold-" + (if (hold.times > 1) "${hold.times}x" else "") + "${it}s" }
+
     private fun write(time: LocalTime) = "%02d:%02d".format(java.util.Locale.ROOT, time.hour, time.minute)
 
-    /** The #tags, !key, !keep, !remind and !procedure at the end of a line. */
+    /** The #tags, !key, !keep, !remind, !hold and !procedure at the end of a line. */
     private class Marks {
         var isKey = false
         var keep = false
         var isProcedure = false
         var reminder = Reminder()
+        var hold = Hold()
         val tags = mutableListOf<String>()
         private var unknown = ""
 
@@ -201,6 +215,7 @@ object TextFormat {
                     word.equals("!keep", true) -> keep = true
                     word.equals("!procedure", true) -> isProcedure = true
                     FLAG.matches(word) && readReminder(word) != null -> reminder = readReminder(word)!!
+                    FLAG.matches(word) && readHold(word) != null -> hold = readHold(word)!!
                     TAG.matches(word) -> word.drop(1).lowercase().let { if (it !in tags) tags.add(0, it) }
                     FLAG.matches(word) -> { unknown = word; return null }
                     else -> return rest
@@ -391,7 +406,7 @@ object TextFormat {
             val routine = list.checklist.isRoutine
             appendLine().appendLine("# " + entry(list.checklist.name, if (routine) words(list.checklist.schedule, false, today, engine) else "", today, isHeading = true) + if (list.checklist.isProcedure) " !procedure" else "")
             fun items(sectionId: String?) = list.items.filter { item -> item.sectionId.takeIf { id -> list.sections.any { it.id == id } } == sectionId }.forEach { item ->
-                val marks = item.tagList.map { "#$it" } + listOfNotNull("!key".takeIf { item.isKey }, "!keep".takeIf { item.keepUntilDone }, write(item.reminder), list.opens[item.id]?.let { "!opens ${it.oneLine()}" })
+                val marks = item.tagList.map { "#$it" } + listOfNotNull("!key".takeIf { item.isKey }, "!keep".takeIf { item.keepUntilDone }, write(item.reminder), write(item.hold), list.opens[item.id]?.let { "!opens ${it.oneLine()}" })
                 appendLine((listOf(entry(item.text, words(item.schedule, routine, today, engine), today)) + marks).joinToString(" "))
                 if (item.note.isNotEmpty()) item.note.lines().forEach { appendLine("> $it".trimEnd()) }
             }

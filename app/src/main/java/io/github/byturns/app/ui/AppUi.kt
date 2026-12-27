@@ -159,6 +159,7 @@ fun AppUi(model: AppViewModel) {
                     Navigator.TODAY, Navigator.WEEK, Navigator.LISTS -> Tabs(place, model, nav, undo)
                     "list" -> ChecklistScreen(id, null, model, nav, undo)
                     "run" -> ChecklistScreen(id.substringBefore('/'), id.substringAfter('/'), model, nav, undo)
+                    "focus" -> FocusScreen(id.substringBefore('/'), id.substringAfter('/').ifEmpty { null }, model, nav)
                     "rotation" -> RotationScreen(id, model, nav, undo)
                     "editList" -> EditChecklistScreen(id, model, nav, undo)
                     "editItem" -> EditItemScreen(id, null, model, nav, undo)

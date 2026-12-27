@@ -21,7 +21,7 @@ abstract class ByturnsDatabase : RoomDatabase() {
     abstract fun runs(): RunDao
 
     companion object {
-        const val VERSION = 4
+        const val VERSION = 5
         const val FILE_NAME = "byturns.db"
 
         /**
@@ -46,6 +46,10 @@ abstract class ByturnsDatabase : RoomDatabase() {
                 for (column in listOf("procedure_id", "occurrence_id", "outcome")) it.execSQL("CREATE INDEX index_runs_$column ON runs ($column)")
                 it.execSQL("CREATE UNIQUE INDEX index_run_steps_run_id_item_id ON run_steps (run_id, item_id)")
                 it.execSQL("CREATE INDEX index_run_steps_item_id ON run_steps (item_id)")
+            },
+            Migration(4, 5) {
+                it.execSQL("ALTER TABLE items ADD COLUMN hold_seconds INTEGER")
+                it.execSQL("ALTER TABLE items ADD COLUMN hold_rounds INTEGER")
             },
         )
 

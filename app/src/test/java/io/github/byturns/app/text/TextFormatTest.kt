@@ -1,5 +1,6 @@
 package io.github.byturns.app.text
 
+import io.github.byturns.app.data.Hold
 import io.github.byturns.app.data.Reminder
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -206,6 +207,18 @@ class TextFormatTest {
             assertEquals(bad, Line.Bad(Problem.NOT_UNDERSTOOD, bad), read("X every day 18:00 $bad"))
         }
         assertTrue(read("# Morning every day !remind") is Line.Bad)
+    }
+
+    @Test fun holds() {
+        fun hold(mark: String) = (read("Calves $mark") as Line.Entry).hold
+        assertEquals(Hold(60), hold("!hold-60s"))
+        assertEquals(Hold(60), hold("!hold-1m #legs !key"))
+        assertEquals(Hold(45, 2), hold("!Hold-2x45s"))
+        assertEquals(Hold(45), hold("!hold-1x45s"))
+        for (bad in listOf("!hold", "!hold-60", "!hold-0s", "!hold-61m", "!hold-21x5s", "!hold-0x5s", "!hold-2x")) {
+            assertEquals(bad, Line.Bad(Problem.NOT_UNDERSTOOD, bad), read("Calves $bad"))
+        }
+        assertTrue(read("# Stretching !hold-60s !procedure") is Line.Bad)
     }
 
     @Test fun headingsNotesAndComments() {

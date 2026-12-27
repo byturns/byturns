@@ -78,6 +78,8 @@ An item with no repeat follows its routine. In a recurring list it is a one-off:
 | `!remind-30m` or `!remind-1h` | Remind 30 minutes or 1 hour before its time, up to a day |
 | `!remind-08:00` | Remind on the day at 08:00 |
 | `!remind-1d-19:00` | Remind the day before at 19:00, up to 30 days before |
+| `!hold-60s` or `!hold-1m` | For a step in a procedure: hold it for that long. Focus has a timer for it |
+| `!hold-2x60s` | Hold it twice, such as once for each side |
 | `#tag` | A tag. The app keeps it, but doesn't show tags yet |
 
 ### Opening a procedure
@@ -89,13 +91,13 @@ An item with no repeat follows its routine. In a recurring list it is a one-off:
 Stretch !key !opens Stretching
 
 # Stretching !procedure
-Calves
-> Knee bent, 1 minute each side
+Calves !hold-2x60s
+> Knee bent
 Hips
 ```
 
 - The procedure can be in the same text, before or after the item, or in the app already. A rotation has to be in the app: it can't be written as text.
-- A step can have a note, tags, `!key` and a section. It has no repeat, time or reminder, as those belong to the item that opens it.
+- A step can have a note, tags, `!key`, `!hold` and a section. It has no repeat, time or reminder, as those belong to the item that opens it.
 - A procedure can have the same name as another checklist. `# Stretching !procedure` never changes a routine called Stretching.
 
 ### Names that look like repeats

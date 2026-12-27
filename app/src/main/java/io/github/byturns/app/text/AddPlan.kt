@@ -124,13 +124,14 @@ class AddPlan(val lists: List<PlannedList>, val bad: List<BadLine>, /** Some ite
                         val into = current().checklist
                         if (into.isRoutine && read.schedule?.anyDay == true) { bad += BadLine(i, text, Line.Bad(Problem.ROUTINE_NEEDS_DAYS)); afterBad = true; return@forEachIndexed }
                         if (into.isProcedure && (read.schedule != null || read.keep || read.reminder.isSet || read.opens != null)) { bad += BadLine(i, text, Line.Bad(Problem.STEP_HAS_NO_DAYS)); afterBad = true; return@forEachIndexed }
+                        if (!into.isProcedure && read.hold.isSet) { bad += BadLine(i, text, Line.Bad(Problem.ONLY_STEPS_HOLD)); afterBad = true; return@forEachIndexed }
                         // With no repeat, it follows its routine. In a recurring list it is a one-off for today, kept until it is done.
                         val oneOff = !into.isRoutine && !into.isProcedure && read.schedule?.rule == null
                         val schedule = (read.schedule ?: Schedule()).let { if (oneOff) it.with(Pattern(Repeat.ONCE)) else it }.startingAgain(today, engine)
                         val old = find(i, read.text, into)
                         val planned = PlannedItem(
                             i, old?.changedBy(read, section?.section?.id, today, engine) ?: Item(checklistId = into.id, sectionId = section?.section?.id, text = read.text, position = 0, schedule = schedule, isKey = read.isKey,
-                                keepUntilDone = read.keep || oneOff, reminder = read.reminder, tags = read.tags.joinToString(" "), state = unsaved),
+                                keepUntilDone = read.keep || oneOff, reminder = read.reminder, tags = read.tags.joinToString(" "), hold = read.hold, state = unsaved),
                             old, read.opens,
                         )
                         if (planned.item.reminder.minutesBefore != null && planned.item.timeIn(into) == null) { bad += BadLine(i, text, Line.Bad(Problem.NEEDS_TIME)); afterBad = true; return@forEachIndexed }
@@ -176,6 +177,7 @@ class AddPlan(val lists: List<PlannedList>, val bad: List<BadLine>, /** Some ite
         private fun Item.changedBy(read: Line.Entry, section: String?, today: LocalDate, engine: ScheduleEngine) = copy(
             text = read.text, sectionId = section ?: sectionId, schedule = read.schedule?.let { schedule.changedTo(it, today, engine) } ?: schedule,
             isKey = isKey || read.isKey, keepUntilDone = keepUntilDone || read.keep, reminder = if (read.reminder.isSet) read.reminder else reminder,
+            hold = if (read.hold.isSet) read.hold else hold,
             tags = if (read.tags.isEmpty()) tags else read.tags.joinToString(" "),
         )
 

@@ -12,6 +12,16 @@
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
 
+    <!-- The timer in Focus buzzes. -->
+    <uses-permission android:name="android.permission.VIBRATE" />
+
+    <!-- The timer counts aloud with the phone's own voice, which is another app. -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.TTS_SERVICE" />
+        </intent>
+    </queries>
+
     <!-- allowBackup is off: Android's own backup would put the data in Google's cloud. -->
     <application
         android:name=".ByturnsApp"

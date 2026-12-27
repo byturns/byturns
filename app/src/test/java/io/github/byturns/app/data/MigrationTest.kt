@@ -44,6 +44,7 @@ class MigrationTest {
             assertEquals("Water the plants", item.text)
             assertEquals("FREQ=DAILY;INTERVAL=3", item.schedule.rule)
             assertEquals("", item.tags)
+            assertEquals(Hold(), item.hold)
             val occurrence = db.occurrences().forItem("i1").single()
             assertEquals(LocalDate.of(2026, 12, 1), occurrence.dueDate)
             assertEquals(Outcome.DONE, occurrence.outcome)
