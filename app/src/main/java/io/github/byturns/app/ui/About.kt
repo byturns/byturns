@@ -27,14 +27,18 @@ class About(val lines: List<AboutLine>, val wholeNote: Boolean = false) {
 /** The note's first line with something in it: a prompt, with the rest behind the note button. */
 val Item.prompt get() = note.lineSequence().map { it.trim() }.firstOrNull { it.isNotEmpty() }
 
-/** On Today and This week: what to do, so the note comes before how often it repeats. */
+/**
+ * On Today and Coming up: what to do, so the note comes before how often it repeats.
+ *
+ * @param withList says which list it is in, where no heading does.
+ */
 @Composable
-fun aboutDue(row: ItemRow, list: Checklist, day: LocalDate, details: Boolean): About {
+fun aboutDue(row: ItemRow, list: Checklist, day: LocalDate, details: Boolean, withList: Boolean = false): About {
     val schedule = row.item.schedule
     val status = status(row, day)
-    if (details) return everything(row, list, status)
+    if (details) return everything(row, list, status).let { if (withList) About(listOf(AboutLine(text = list.name)) + it.lines, it.wholeNote) else it }
     val time = (row.occurrence?.dueTime ?: schedule.time)?.takeUnless { list.isRoutine && it == list.schedule.time }
-    val note = listOfNotNull(row.stepsInWords(), row.item.prompt).joinToString(" · ").ifEmpty { null }
+    val note = listOfNotNull(list.name.takeIf { withList }, row.stepsInWords(), row.item.prompt).joinToString(" · ").ifEmpty { null }
     return About.line(status ?: if (schedule.anyDay && note == null) schedule.inWords(false) else time?.let { clock(it) }, note)
 }
 

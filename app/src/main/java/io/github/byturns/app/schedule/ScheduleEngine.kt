@@ -136,6 +136,18 @@ class ScheduleEngine(val settings: DaySettings = DaySettings()) {
         return first <= from.plusDays(6) && dueDates(schedule, first, first.plusDays(6)).size == 7
     }
 
+    /** About how many days there are from one time to the next, or null if it comes only once or never. */
+    fun daysBetween(item: Item, checklist: Checklist): Int? {
+        val rule = scheduleOf(item, checklist)?.rule?.let { RecurrenceRule(it) } ?: return null
+        if (rule.count == 1) return null
+        return rule.interval * when (rule.freq) {
+            Freq.DAILY -> 1
+            Freq.WEEKLY -> 7
+            Freq.MONTHLY -> 30
+            else -> 365
+        }
+    }
+
     /** The first due day after [after], or null if there is none in the next five years. */
     fun nextDue(item: Item, checklist: Checklist, after: LocalDate): LocalDate? {
         val schedule = scheduleOf(item, checklist) ?: return null

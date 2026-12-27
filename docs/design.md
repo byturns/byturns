@@ -21,11 +21,9 @@ How Byturns looks and behaves. Parts marked "to come" are agreed, but not built 
 | Tab | What it shows | From |
 |---|---|---|
 | Today (home) | Overdue, due today, then "Still open this week" | First slice |
-| This week | "Any day" (which includes what is still open from earlier days), today and each later day with something due, then what is due every day, as one line per list | First slice |
+| Coming up | A switch: Week, Month, Year. Week shows "Any day" (which includes what is still open from earlier days), today and each later day with something due, then what is due every day, as one line per list | First slice (as This week); Month and Year in step 18 |
 | Lists | Every checklist and its kind | First slice |
 | Review | Stats, and items that keep slipping | To come; hidden until then |
-
-This week becomes **Coming up** once it has Month and Year in it (to come).
 
 A **+** button sits above the bar on the first three tabs: one item, paste a list, or new checklist. The end of each page has enough space for its last row to scroll clear of the button. Screens opened from a tab have a back arrow and no bottom bar.
 
@@ -77,10 +75,15 @@ A **+** button sits above the bar on the first three tabs: one item, paste a lis
 - **Settings**, once for the whole app: get-ready time (10 seconds), how often it speaks or beeps (10 seconds), the sound, and whether the next step's countdown starts by itself after Done (on).
 - Looking at another step doesn't stop a timer. A label at the top shows it, and leads back to its step.
 
-### Coming up, search and Review (to come)
+### Coming up and search
 
-- **Coming up** has a switch: Week, Month, Year. Month leaves out what is due every day or week, and Year what is due every month, so that rare things stand out. What is left out is one line that opens.
-- **Search** looks in names and notes, in every list.
+- **Coming up** has a switch: Week, Month, Year. Month leaves out what is due every day or week, and Year what comes every month or so, so that rare things stand out. What is left out is one line that opens. "This week", below and above, means the Week view.
+- **Month** is this calendar month: what is overdue, what is open and can be ticked, what is due today, then what is still to come, to look at. "Earlier this month" is one line that opens, with what became of each. One ticked today stays where it was until the next day. A yearly item that stays open for longer comes back in its last month.
+- **Year** is the next 12 months, not what is left of this one, which in December would be next to nothing. It is only for looking; a month with nothing in it is left out.
+- **Search** is on Coming up and Lists. It looks in the names and notes of every list and procedure as the user types, without minding capitals or accents. All the words have to be there, in any order, and are marked. Tapping one opens the item.
+
+### Review (to come)
+
 - **Review** shows how often things are done, over the last 4 weeks or 12 months: key items first, then each list. Tapping one shows its usual time beside its set time, its weekdays, and its steps if it has them.
 - **A rate always shows what it rests on:** "82%, 23 of 28". Below 8 times due, it is the count alone, "2 of 4". Skipped and paused times don't count. No streaks, and no custom dates: an item's history and the CSV cover those.
 - **Needs review** holds items not done or skipped 4 times in a row, or 2 times not done for a key item. For each: Keep, Change or Remove. Nothing pops up.
