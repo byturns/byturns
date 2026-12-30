@@ -221,7 +221,7 @@ private fun Tabs(place: String, model: AppViewModel, nav: Navigator, undo: UndoB
             }
             val share = if (place != Navigator.LISTS || lists.isNullOrEmpty()) null else R.string.share_lists to { model.share(context, lists.orEmpty()) }
             val title = if (place == Navigator.WEEK) view.title() else stringResource(tabs.first { it.place == place }.label)
-            TabBar(title, place != Navigator.TODAY, model, nav, *listOfNotNull(
+            TabBar(title, model, nav, *listOfNotNull(
                 if (blank.isEmpty()) null else R.string.mark_rest to { markingRest = true },
                 if (place == Navigator.LISTS || collapse == null) null else finishedChoice(model), collapse, share, if (place == Navigator.LISTS || view == ComingView.YEAR) null else detailsChoice(model),
             ).toTypedArray())
