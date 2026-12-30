@@ -159,5 +159,6 @@ fun LazyListScope.dueRows(
 @Composable
 internal fun DueLine(row: ItemRow, list: Checklist, day: LocalDate, model: AppViewModel, nav: Navigator, modifier: Modifier = Modifier, withList: Boolean = false) {
     val details = model.showDetails.collectAsStateWithLifecycle().value == true
-    ItemLine(row, aboutDue(row, list, day, details, withList), { model.tick(row) }, { nav.openItem(row) }, modifier, onSetAside = { model.setAside(row, it) }, onEdit = { nav.open("editItem/${row.item.id}") }.takeIf { row.opensSteps })
+    ItemLine(row, aboutDue(row, list, day, details, withList), { model.tick(row) }, { nav.openItem(row) }, modifier, onSetAside = { model.setAside(row, it) }, onEdit = { nav.open("editItem/${row.item.id}") }.takeIf { row.opensSteps },
+        needsReview = row.item.isKey && row.item.id in model.marked.collectAsStateWithLifecycle().value.orEmpty())
 }

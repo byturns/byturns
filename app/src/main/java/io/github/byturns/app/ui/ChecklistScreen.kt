@@ -201,7 +201,7 @@ private fun Items(state: ChecklistState, pause: Pause?, model: AppViewModel, nav
                 if (state.run != null) StepLine(row, state, details, model, nav)
                 else ItemLine(
                     row, aboutInList(row, state.checklist, state.today, details), { model.tick(row) }, { nav.openItem(row) }, onSetAside = { model.setAside(row, it) },
-                    onEdit = { nav.open("editItem/${row.item.id}") }.takeIf { row.opensSteps }, onHistory = { nav.open("history/${row.item.id}") },
+                    onEdit = { nav.open("editItem/${row.item.id}") }.takeIf { row.opensSteps }, onHistory = { nav.open("history/${row.item.id}") }, needsReview = row.item.id in model.marked.collectAsStateWithLifecycle().value.orEmpty(),
                 )
             }
         }

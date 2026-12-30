@@ -21,7 +21,7 @@ abstract class ByturnsDatabase : RoomDatabase() {
     abstract fun runs(): RunDao
 
     companion object {
-        const val VERSION = 5
+        const val VERSION = 6
         const val FILE_NAME = "byturns.db"
 
         /**
@@ -51,6 +51,7 @@ abstract class ByturnsDatabase : RoomDatabase() {
                 it.execSQL("ALTER TABLE items ADD COLUMN hold_seconds INTEGER")
                 it.execSQL("ALTER TABLE items ADD COLUMN hold_rounds INTEGER")
             },
+            Migration(5, 6) { it.execSQL("ALTER TABLE items ADD COLUMN reviewed_on TEXT") },
         )
 
         fun open(context: Context): ByturnsDatabase =

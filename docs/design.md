@@ -23,7 +23,7 @@ How Byturns looks and behaves. Parts marked "to come" are agreed, but not built 
 | Today (home) | Overdue, due today, then "Still open this week" | First slice |
 | Coming up | A switch: Week, Month, Year. Week shows "Any day" (which includes what is still open from earlier days), today and each later day with something due, then what is due every day, as one line per list | First slice (as This week); Month and Year in step 18 |
 | Lists | Every checklist and its kind | First slice |
-| Review | Stats, and items that keep slipping | To come; hidden until then |
+| Review | Stats, and items that keep slipping | In use |
 
 A **+** button sits above the bar on the first three tabs: one item, paste a list, or new checklist. The end of each page has enough space for its last row to scroll clear of the button. Screens opened from a tab have a back arrow and no bottom bar.
 
@@ -86,11 +86,14 @@ A **+** button sits above the bar on the first three tabs: one item, paste a lis
 - **Year** is the next 12 months, not what is left of this one, which in December would be next to nothing. It is only for looking; a month with nothing in it is left out.
 - **Search** is on every tab. It looks in the names and notes of every list and procedure as the user types, without minding capitals or accents. All the words have to be there, in any order, and are marked. Tapping one opens the item.
 
-### Review (to come)
+### Review
 
 - **Review** shows how often things are done, over the last 4 weeks or 12 months: key items first, then each list. Tapping one shows its usual time beside its set time, its weekdays, and its steps if it has them.
 - **A rate always shows what it rests on:** "82%, 23 of 28". Below 8 times due, it is the count alone, "2 of 4". Skipped and paused times don't count. No streaks, and no custom dates: an item's history and the CSV cover those.
-- **Needs review** holds items not done or skipped 4 times in a row, or 2 times not done for a key item. For each: Keep, Change or Remove. Nothing pops up.
+- **Needs review** holds items not done or skipped 4 times in a row, or 2 times not done for a key item. For those 2, a skip neither counts nor breaks the run, and paused days never do. For each: Keep, Change or Remove. Change opens the item, with its repeat, time and reminder. Nothing pops up.
+- **Deciding clears it.** Keeping or changing an item, from here or anywhere else, starts its count again the next day. Opening it without a change doesn't.
+- **A quiet tag,** "review", marks such an item in its list, and a key item on Today and Coming up too. Settings can turn the tags off; the list stays.
+- **The usual time** is the middle one of the times it was ticked on the day itself, from 5 ticks on, for an item with a set time. Weekdays are shown for an item due on at least 5 of them. Steps count only the times their procedure was done.
 
 ### First run, tips and Help (to come)
 

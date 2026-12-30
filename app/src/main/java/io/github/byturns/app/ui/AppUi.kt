@@ -76,6 +76,8 @@ class Navigator(start: List<String>) {
         const val TODAY = "today"
         const val WEEK = "week"
         const val LISTS = "lists"
+        const val REVIEW = "review"
+        const val NEEDS_REVIEW = "needsReview"
         const val SEARCH = "search"
         const val SETTINGS = "settings"
         const val BACKUPS = "backups"
@@ -156,7 +158,7 @@ fun AppUi(model: AppViewModel) {
                 val place = visit.substringBefore('#')
                 val id = place.substringAfter('/', "")
                 when (place.substringBefore('/')) {
-                    Navigator.TODAY, Navigator.WEEK, Navigator.LISTS -> Tabs(place, model, nav, undo)
+                    Navigator.TODAY, Navigator.WEEK, Navigator.LISTS, Navigator.REVIEW -> Tabs(place, model, nav, undo)
                     "list" -> ChecklistScreen(id, null, model, nav, undo)
                     "run" -> ChecklistScreen(id.substringBefore('/'), id.substringAfter('/'), model, nav, undo)
                     "focus" -> FocusScreen(id.substringBefore('/'), id.substringAfter('/').ifEmpty { null }, model, nav)
@@ -167,6 +169,9 @@ fun AppUi(model: AppViewModel) {
                     "newItem" -> EditItemScreen(null, id.ifEmpty { null }, model, nav, undo)
                     "addText" -> AddTextScreen(id, model, nav)
                     "pause" -> PauseScreen(id, model, nav)
+                    "reviewList" -> ListReviewScreen(id, model, nav)
+                    "reviewItem" -> ItemReviewScreen(id, model, nav)
+                    Navigator.NEEDS_REVIEW -> NeedsReviewScreen(model, nav, undo)
                     Navigator.SEARCH -> SearchScreen(model, nav)
                     Navigator.REORDER_LISTS -> ReorderListsScreen(model, nav)
                     Navigator.REMINDERS -> RemindersScreen(model, nav)
@@ -184,6 +189,7 @@ private val tabs = listOf(
     Tab(Navigator.TODAY, R.string.today, R.drawable.ic_check_circle),
     Tab(Navigator.WEEK, R.string.coming_up, R.drawable.ic_date_range),
     Tab(Navigator.LISTS, R.string.lists, R.drawable.ic_list_alt),
+    Tab(Navigator.REVIEW, R.string.review, R.drawable.ic_bar_chart),
 )
 
 /** One choice that switches between the two, and is only there when there is a list to collapse. */
@@ -229,7 +235,7 @@ private fun Tabs(place: String, model: AppViewModel, nav: Navigator, undo: UndoB
             val title = if (place == Navigator.WEEK) view.title() else stringResource(tabs.first { it.place == place }.label)
             TabBar(title, model, nav, *listOfNotNull(
                 if (blank.isEmpty()) null else R.string.mark_rest to { markingRest = true },
-                if (place == Navigator.LISTS || collapse == null) null else finishedChoice(model), collapse, share, if (place == Navigator.LISTS || view == ComingView.YEAR) null else detailsChoice(model),
+                if (place != Navigator.TODAY && place != Navigator.WEEK || collapse == null) null else finishedChoice(model), collapse, share, if (place == Navigator.LISTS || place == Navigator.REVIEW || place == Navigator.WEEK && view == ComingView.YEAR) null else detailsChoice(model),
                 *pausing.toTypedArray(),
             ).toTypedArray())
         },
@@ -244,7 +250,7 @@ private fun Tabs(place: String, model: AppViewModel, nav: Navigator, undo: UndoB
             }
         },
         floatingActionButton = {
-            FloatingActionButton({ adding = true }) {
+            if (place != Navigator.REVIEW) FloatingActionButton({ adding = true }) {
                 Icon(painterResource(R.drawable.ic_add), stringResource(R.string.add))
             }
         },
@@ -253,6 +259,7 @@ private fun Tabs(place: String, model: AppViewModel, nav: Navigator, undo: UndoB
         when (place) {
             Navigator.TODAY -> TodayScreen(model, nav, Modifier.padding(padding))
             Navigator.WEEK -> ComingUpScreen(view, { view = it }, model, nav, Modifier.padding(padding))
+            Navigator.REVIEW -> ReviewScreen(model, nav, Modifier.padding(padding))
             else -> ListsScreen(model, nav, Modifier.padding(padding))
         }
     }

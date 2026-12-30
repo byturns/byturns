@@ -7,6 +7,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
@@ -170,12 +171,12 @@ fun GroupHeader(
 /**
  * One item. The square ticks it; the rest of the row opens it.
  *
- * @param second the line under the item, left out when there is nothing to say.
+ * @param needsReview marks one that keeps slipping.
  */
 @Composable
 fun ItemLine(
     row: ItemRow, about: About, onTick: () -> Unit, onOpen: () -> Unit, modifier: Modifier = Modifier,
-    onSetAside: (Outcome) -> Unit = {}, setAside: List<Outcome> = row.setAsideChoices, onEdit: (() -> Unit)? = null, onHistory: (() -> Unit)? = null, handle: (@Composable () -> Unit)? = null,
+    onSetAside: (Outcome) -> Unit = {}, setAside: List<Outcome> = row.setAsideChoices, onEdit: (() -> Unit)? = null, onHistory: (() -> Unit)? = null, needsReview: Boolean = false, handle: (@Composable () -> Unit)? = null,
 ) {
     var showMenu by remember(row.item.id) { mutableStateOf(false) }
     var showNote by remember(row.item.id) { mutableStateOf(false) }
@@ -199,6 +200,7 @@ fun ItemLine(
                         textDecoration = if (row.isDone) TextDecoration.LineThrough else null,
                     )
                     if (row.item.isKey) KeyTag()
+                    if (needsReview) ReviewTag()
                 }
                 DropdownMenu(showMenu, { showMenu = false }) {
                     for (outcome in setAside) DropdownMenuItem({ Text(stringResource(if (outcome == Outcome.SKIPPED) R.string.skip_this_time else outcome.label())) }, { showMenu = false; onSetAside(outcome) })
@@ -239,6 +241,14 @@ internal fun KeyTag() = Text(
     stringResource(R.string.key_item),
     Modifier.background(MaterialTheme.colorScheme.secondaryContainer, RoundedCornerShape(5.dp)).padding(horizontal = 6.dp, vertical = 1.dp),
     style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSecondaryContainer,
+)
+
+/** Only an outline, so it is quieter than the tag of a key item. */
+@Composable
+private fun ReviewTag() = Text(
+    stringResource(R.string.review_tag),
+    Modifier.border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(5.dp)).padding(horizontal = 6.dp, vertical = 1.dp),
+    style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
 )
 
 /** Filled is done, hollow is not done, a dash is skipped or paused. */

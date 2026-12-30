@@ -41,6 +41,19 @@ object TrialData {
                 note = if (it % 5 == 0) "A note" else "", schedule = Schedule("FREQ=DAILY", start), state = unsaved)
         })
         store.bringUpToDate()
+        pretend(store, start)
+        store.bringUpToDate()
+    }
+
+    /** Made-up answers for the days before today, the same each time. "Shower" and "Drink water" have been slipping. */
+    private suspend fun pretend(store: Store, start: LocalDate) {
+        val names = store.lists.items().associate { it.id to it.text }
+        val chance = java.util.Random(1)
+        store.history.save(store.history.between(start, LocalDate.now().minusDays(1)).map { row ->
+            val slips = names[row.itemId] in listOf("Shower", "Drink water") && row.dueDate >= LocalDate.now().minusDays(4)
+            val outcome = if (slips) Outcome.NOT_DONE else when (chance.nextInt(20)) { in 0..14 -> Outcome.DONE; 15 -> Outcome.SKIPPED; else -> Outcome.NOT_DONE }
+            row.copy(outcome = outcome, doneAt = if (outcome == Outcome.DONE) row.dueDate.atTime(7, 10 + chance.nextInt(40)) else null)
+        })
     }
 
     private suspend fun procedure(store: Store, name: String, steps: List<String>, holds: Map<String, Hold> = emptyMap()): String {

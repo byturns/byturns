@@ -153,6 +153,35 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(replayExpirationMillis = 0), null)
 
+    /** How far back Review looks: the same on all its screens. */
+    val span = MutableStateFlow(Span.WEEKS_4)
+
+    val review: StateFlow<ReviewState?> = days.flatMapLatest { day ->
+        combine(store.lists.watchChecklists(), store.lists.watchItems(), store.history.watchAnswers(Span.MONTHS_12.first(day.today), day.today), span) { lists, items, answers, span ->
+            reviewState(day, lists, items, answers, span)
+        }
+    }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000, 0), null)
+
+    val needsReview: StateFlow<List<Slip>?> = combine(store.lists.watchChecklists(), store.lists.watchItems(), store.history.watchSlips(), ::needsReview).flowOn(Dispatchers.Default).shared()
+
+    val reviewMarkers = store.lists.watchSettings().map { all -> all.none { it.name == REVIEW_MARKERS && it.value == "false" } }.shared()
+
+    /** The items to mark in lists. Empty if the user doesn't want markers. */
+    val marked: StateFlow<Set<String>?> = combine(needsReview, reviewMarkers) { slips, on -> if (on == true) slips.orEmpty().map { it.item.id }.toSet() else emptySet() }.shared()
+
+    fun itemReview(itemId: String): Flow<ItemReview?> = days.flatMapLatest { day ->
+        combine(
+            combine(store.lists.watchChecklists(), store.lists.watchItems(), store.lists.watchEveryEntry(), ::Triple),
+            store.history.watchItem(itemId), store.runs.watchStepAnswers(Span.MONTHS_12.first(day.today), day.today), span,
+        ) { (lists, items, entries), rows, steps, span ->
+            val item = items.find { it.id == itemId }
+            val list = lists.find { it.id == item?.checklistId }
+            if (item == null || list == null) return@combine null
+            val opens = item.opensProcedureId?.let(::listOf) ?: entries.filter { it.rotationId == item.opensRotationId && it.state.deletedAt == null }.map { it.procedureId }
+            itemReview(day, item, list, rows, opens.mapNotNull { id -> lists.find { it.id == id } }, items, steps, span)
+        }
+    }.flowOn(Dispatchers.Default)
+
     /** Whether every item shows all it has: for reviewing. The same on every screen. */
     val showDetails = store.lists.watchSettings().map { all -> all.any { it.name == SHOW_DETAILS && it.value == "true" } }.shared()
 
@@ -233,6 +262,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         const val WALLPAPER_COLOURS = "wallpaper_colours"
         const val SHOW_DETAILS = "show_details"
         const val HIDE_FINISHED = "hide_finished"
+        const val REVIEW_MARKERS = "review_markers"
         const val COLLAPSED_TODAY = "collapsed_today"
         const val COLLAPSED_WEEK = "collapsed_week"
     }

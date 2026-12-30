@@ -310,6 +310,8 @@ fun SettingsScreen(look: Look, model: AppViewModel, nav: Navigator) = Scaffold(t
             Choice(R.string.tell_me_with, sounds.toMap().getValue(focus.sound), sounds) { save(FocusSettings.SOUND, it.name) }
             SwitchRow(R.string.starts_next, R.string.starts_next_note, focus.startsNext) { save(FocusSettings.STARTS_NEXT, it.toString()) }
         }
+        FieldLabel(R.string.review)
+        SwitchRow(R.string.review_markers, R.string.review_markers_note, model.reviewMarkers.collectAsStateWithLifecycle().value != false) { save(AppViewModel.REVIEW_MARKERS, it.toString()) }
         FieldLabel(R.string.your_data)
         val backups by model.backups.state.collectAsStateWithLifecycle()
         ValueRow(R.string.backups, stringResource(if (backups.failed) R.string.backup_failed else if (backups.folder == null) R.string.backups_off else R.string.backups_note)) { nav.open(Navigator.BACKUPS) }

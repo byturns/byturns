@@ -537,4 +537,35 @@
     <string name="colour_blue">Blue</string>
     <string name="colour_mauve">Mauve</string>
     <string name="colour_pink">Pink</string>
+    <!-- Review -->
+    <string name="review">Review</string>
+    <string name="last_4_weeks">Last 4 weeks</string>
+    <string name="last_12_months">Last 12 months</string>
+    <string name="counted_since">Counted since %1$s</string>
+    <string name="key_items">Key items</string>
+    <string name="percent">%1$d%%</string>
+    <string name="too_few">Too few for a percentage</string>
+    <string name="skipped_not_counted">%1$d skipped, not counted</string>
+    <string name="usually_done_at">Usually done at %1$s</string>
+    <string name="set_for">Set for %1$s</string>
+    <string name="done_by_weekday">Done by weekday</string>
+    <string name="steps_when_done">Steps, when you did %1$s</string>
+    <string name="more_about_it">More</string>
+    <string name="history_by_day">History, day by day</string>
+    <string name="needs_review">Needs review</string>
+    <plurals name="need_review">
+        <item quantity="one">%1$d item needs review</item>
+        <item quantity="other">%1$d items need review</item>
+    </plurals>
+    <string name="need_review_note">Keep, change or remove what keeps slipping</string>
+    <string name="needs_review_empty">Nothing needs review. Items show up here when you miss or skip them several times in a row.</string>
+    <string name="slip_skipped">Skipped the last %1$d times</string>
+    <string name="slip_not_done">Not done the last %1$d times</string>
+    <string name="slip_key">Key item, not done the last %1$d times</string>
+    <string name="remove">Remove</string>
+    <string name="keep">Keep</string>
+    <string name="change">Change</string>
+    <string name="review_tag">review</string>
+    <string name="review_markers">Mark what needs review</string>
+    <string name="review_markers_note">A small tag on items you keep missing. The Needs review list is there either way.</string>
 </resources>
