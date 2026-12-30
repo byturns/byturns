@@ -82,7 +82,7 @@ A **+** button sits above the bar on the first three tabs: one item, paste a lis
 - **Coming up** has a switch: Week, Month, Year. Month leaves out what is due every day or week, and Year what comes every month or so, so that rare things stand out. What is left out is one line that opens. "This week", below and above, means the Week view.
 - **Month** is this calendar month: what is overdue, what is open and can be ticked, what is due today, then what is still to come, to look at. "Earlier this month" is one line that opens, with what became of each. One ticked today stays where it was until the next day. A yearly item that stays open for longer comes back in its last month.
 - **Year** is the next 12 months, not what is left of this one, which in December would be next to nothing. It is only for looking; a month with nothing in it is left out.
-- **Search** is on Coming up and Lists. It looks in the names and notes of every list and procedure as the user types, without minding capitals or accents. All the words have to be there, in any order, and are marked. Tapping one opens the item.
+- **Search** is on every tab. It looks in the names and notes of every list and procedure as the user types, without minding capitals or accents. All the words have to be there, in any order, and are marked. Tapping one opens the item.
 
 ### Review (to come)
 
