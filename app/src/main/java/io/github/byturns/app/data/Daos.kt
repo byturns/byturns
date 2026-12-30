@@ -99,6 +99,12 @@ interface ChecklistDao {
     @Query("SELECT * FROM pauses WHERE deleted_at IS NULL")
     suspend fun pauses(): List<Pause>
 
+    @Query("SELECT * FROM pauses WHERE deleted_at IS NULL")
+    fun watchPauses(): Flow<List<Pause>>
+
+    @Query("SELECT * FROM pauses") suspend fun everyPause(): List<Pause>
+    @Upsert suspend fun savePauses(pauses: List<Pause>)
+
     @Query("SELECT value FROM settings WHERE deleted_at IS NULL AND name = :name")
     suspend fun setting(name: String): String?
 

@@ -57,6 +57,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.byturns.app.R
 import io.github.byturns.app.data.Item
 import io.github.byturns.app.data.Outcome
+import io.github.byturns.app.data.Pause
 import io.github.byturns.app.data.RowState
 import io.github.byturns.app.data.Run
 import io.github.byturns.app.data.Section
@@ -82,6 +83,7 @@ fun ChecklistScreen(id: String, occurrenceId: String?, model: AppViewModel, nav:
     val sections = state.groups.mapNotNull { it.section }
     val context = LocalContext.current
     val today = model.today.collectAsStateWithLifecycle().value
+    val pause = model.pauses.collectAsStateWithLifecycle().value?.current(id, state.today)
 
     Scaffold(
         topBar = {
@@ -98,6 +100,7 @@ fun ChecklistScreen(id: String, occurrenceId: String?, model: AppViewModel, nav:
                         ).toTypedArray()
                     } ?: emptyArray()),
                     *model.markAllChoices(today?.dueIn(id).orEmpty()).toTypedArray(),
+                    *pauseChoices(list, pause, state.today, model, nav).toTypedArray(),
                     R.string.edit_checklist to { nav.open("editList/$id") },
                     R.string.add_section to { section = Section(checklistId = id, name = "", position = (sections.maxOfOrNull { it.position } ?: -1) + 1, state = unsaved) },
                     R.string.add_several to { nav.open("addText/$id") },
@@ -126,7 +129,7 @@ fun ChecklistScreen(id: String, occurrenceId: String?, model: AppViewModel, nav:
         when {
             state.rows.isEmpty() && sections.isEmpty() -> EmptyScreen(if (isProcedure) R.string.procedure_empty else R.string.checklist_empty, if (isProcedure) R.string.new_step else R.string.new_item, modifier) { nav.open("newItem/$id") }
             reordering -> Reorder(state, model, modifier)
-            else -> Items(state, model, nav, modifier) { section = it }
+            else -> Items(state, pause, model, nav, modifier) { section = it }
         }
     }
     section?.let { SectionDialog(it, sections, model) { section = null } }
@@ -178,13 +181,14 @@ private fun StepLine(row: ItemRow, state: ChecklistState, details: Boolean, mode
 }
 
 @Composable
-private fun Items(state: ChecklistState, model: AppViewModel, nav: Navigator, modifier: Modifier, onSection: (Section) -> Unit) {
+private fun Items(state: ChecklistState, pause: Pause?, model: AppViewModel, nav: Navigator, modifier: Modifier, onSection: (Section) -> Unit) {
     val details = model.showDetails.collectAsStateWithLifecycle().value == true
     LazyColumn(modifier.fillMaxSize(), contentPadding = listPadding) {
         item("progress", "progress") { Progress(state) }
+        if (pause != null) item("pause", "pause") { PauseLine(state.checklist, pause, state.today, model) }
         for ((section, rows) in state.groups) {
             if (section != null) item(section.id, "header") {
-                val due = rows.filter { it.occurrence != null && it.occurrence.outcome != Outcome.SKIPPED }
+                val due = rows.filter { it.occurrence != null && it.occurrence.outcome != Outcome.SKIPPED && it.occurrence.outcome != Outcome.PAUSED }
                 GroupHeader(section.name, stringResource(R.string.progress, due.count { it.isDone }, due.size), Modifier.clickable { onSection(section) })
             }
             if (rows.size > LONG_SECTION) item("hint" + section?.id, "hint") {

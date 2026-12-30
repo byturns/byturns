@@ -50,6 +50,7 @@ fun aboutInList(row: ItemRow, list: Checklist, today: LocalDate, details: Boolea
     val once = !follows && schedule.pattern(false).repeat == Repeat.ONCE
     if (details) {
         val next = when {
+            row.isPaused -> stringResource(R.string.outcome_paused)
             row.occurrence != null || once -> status(row, today)
             row.nextDue == null -> stringResource(R.string.not_scheduled)
             else -> stringResource(R.string.next_due, shortDate(row.nextDue))
@@ -58,6 +59,7 @@ fun aboutInList(row: ItemRow, list: Checklist, today: LocalDate, details: Boolea
     }
     return About.line(
         when {
+            row.isPaused -> stringResource(R.string.outcome_paused)
             row.overdue || row.isSkipped || row.isNotDone -> status(row, today)
             row.occurrence == null -> when {
                 once -> schedule.inWords(false)
@@ -106,6 +108,7 @@ private fun everything(row: ItemRow, list: Checklist, status: String?) = About(
 private fun status(row: ItemRow, day: LocalDate): String? {
     val occurrence = row.occurrence ?: return null
     return when {
+        row.isPaused -> stringResource(R.string.outcome_paused)
         row.overdue -> stringResource(R.string.overdue_since, shortDate(occurrence.dueDate))
         row.isSkipped || row.isNotDone -> stringResource(occurrence.outcome.label())
         occurrence.doneAt != null && occurrence.doneAt.toLocalDate() < occurrence.dueDate -> stringResource(R.string.done_on, shortDate(occurrence.doneAt.toLocalDate()))

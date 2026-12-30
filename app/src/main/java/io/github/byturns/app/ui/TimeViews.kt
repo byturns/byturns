@@ -5,6 +5,7 @@ import io.github.byturns.app.data.Item
 import io.github.byturns.app.data.LastDone
 import io.github.byturns.app.data.Occurrence
 import io.github.byturns.app.data.Outcome
+import io.github.byturns.app.data.Pause
 import io.github.byturns.app.data.Rotation
 import io.github.byturns.app.data.RotationEntry
 import io.github.byturns.app.data.Run
@@ -14,6 +15,7 @@ import io.github.byturns.app.data.Store
 import io.github.byturns.app.data.Section
 import io.github.byturns.app.data.StepTime
 import io.github.byturns.app.schedule.RotationQueue
+import io.github.byturns.app.schedule.Pauses
 import io.github.byturns.app.schedule.ScheduleEngine
 import java.time.Instant
 import java.time.LocalDate
@@ -26,7 +28,14 @@ import java.time.ZoneId
 data class Day(
     val engine: ScheduleEngine, val today: LocalDate, val now: LocalDateTime,
     val startedAt: Instant = engine.dayStart(today).atZone(ZoneId.systemDefault()).toInstant(),
-)
+    val pauses: Pauses = Pauses(),
+) {
+    /** The lists that are paused today. */
+    fun paused(lists: List<Checklist>) = lists.mapNotNull { list -> pauses.at(list.id, today)?.let { list to it } }
+
+    /** When an item is due, without the days its list is paused. */
+    fun dueBetween(item: Item, list: Checklist, from: LocalDate, to: LocalDate) = engine.dueBetween(item, list, from, to).filter { !pauses.skip(engine, item, list, it) }
+}
 
 data class ListGroup(val checklist: Checklist, val rows: List<ItemRow>) {
     val done get() = rows.count { it.isDone }
@@ -38,10 +47,10 @@ data class ListGroup(val checklist: Checklist, val rows: List<ItemRow>) {
  */
 data class TodayState(
     val today: LocalDate, val overdue: List<ItemRow>, val due: List<ListGroup>, val stillOpen: List<ListGroup>,
-    val lists: Map<String, Checklist>, val engine: ScheduleEngine,
+    val lists: Map<String, Checklist>, val engine: ScheduleEngine, val paused: List<Pair<Checklist, Pause>> = emptyList(),
 ) {
     val hasLists get() = lists.isNotEmpty()
-    val isEmpty get() = overdue.isEmpty() && due.isEmpty() && stillOpen.isEmpty()
+    val isEmpty get() = overdue.isEmpty() && due.isEmpty() && stillOpen.isEmpty() && paused.isEmpty()
     val shownLists get() = (due + stillOpen).listIds()
 
     /** Blank and due today itself. The user can still do the rest later in the week. */
@@ -60,12 +69,13 @@ data class DayGroup(val day: LocalDate, val groups: List<ListGroup>)
 data class WeekState(
     val start: LocalDate, val today: LocalDate, val overdue: List<ItemRow>, val stillOpen: List<ListGroup>,
     val days: List<DayGroup>, val everyDay: List<Pair<Checklist, Int>>, val lists: Map<String, Checklist>, val nextWeek: LocalDateTime,
+    val paused: List<Pair<Checklist, Pause>> = emptyList(),
 ) {
     val end: LocalDate get() = start.plusDays(6)
     /** Blank, and due today or lost when this week ends. Not the days to come. */
     val blank get() = (stillOpen.flatMap { it.rows }.filter { it.occurrence!!.periodEnd <= nextWeek } + days.filter { it.day == today }.flatMap { d -> d.groups.flatMap { it.rows } }).filter { it.isBlank }
     val hasLists get() = lists.isNotEmpty()
-    val isEmpty get() = overdue.isEmpty() && stillOpen.isEmpty() && days.isEmpty() && everyDay.isEmpty()
+    val isEmpty get() = overdue.isEmpty() && stillOpen.isEmpty() && days.isEmpty() && everyDay.isEmpty() && paused.isEmpty()
     /** Each list under each heading, as an arrow collapses only what is under it. */
     val shownLists get() = (stillOpen.listIds().map { weekKey(null, it) } + days.flatMap { (day, groups) -> groups.listIds().map { weekKey(day, it) } }).toSet()
 }
@@ -129,7 +139,7 @@ fun todayState(day: Day, lists: List<Checklist>, items: List<Item>, rows: List<O
         .filter { it.overdue || it.isDone || it.isNotDone || it.occurrence!!.dueDate >= weekStart || it.occurrence.periodEnd <= nextWeek }
     val (overdue, open) = shown.partition { it.overdue }
     val (due, stillOpen) = open.partition { it.occurrence!!.dueDate == day.today && !it.item.schedule.anyDay }
-    return TodayState(day.today, overdue, due.inLists(lists, items), stillOpen.inLists(lists, items), lists.associateBy { it.id }, day.engine)
+    return TodayState(day.today, overdue, due.inLists(lists, items), stillOpen.inLists(lists, items), lists.associateBy { it.id }, day.engine, day.paused(lists))
 }
 
 /**
@@ -147,14 +157,15 @@ fun weekState(day: Day, lists: List<Checklist>, items: List<Item>, rows: List<Oc
     val dueToday = today.due.mapNotNull { group -> group.copy(rows = group.rows.filter { it.item.id !in dailyIds }).takeIf { it.rows.isNotEmpty() } }
     val coming = items.filter { it.id !in dailyIds }.flatMap { item ->
         val list = byList[item.checklistId] ?: return@flatMap emptyList()
-        day.engine.dueBetween(item, list, day.today.plusDays(1), start.plusDays(6)).let { dates ->
+        // What can be done on any day comes back after the pause, but not under a day that is paused.
+        day.dueBetween(item, list, day.today.plusDays(1), start.plusDays(6)).filter { day.pauses.at(list.id, it) == null }.let { dates ->
             val next = if (list.isRoutine || item.id in open) null else dates.firstOrNull { saved[Occurrence.idFor(item.id, it)] == null }
             dates.map { it to opens.with(ItemRow(item, saved[Occurrence.idFor(item.id, it)], earlyDue = it.takeIf { it == next })) }
         }
     }.groupBy({ it.first }, { it.second }).toSortedMap()
     val days = listOf(DayGroup(day.today, dueToday)) + coming.map { (date, rows) -> DayGroup(date, rows.inLists(lists, items)) }
-    val everyDay = lists.mapNotNull { list -> daily.count { it.checklistId == list.id }.takeIf { it > 0 }?.let { list to it } }
-    return WeekState(start, day.today, today.overdue, today.stillOpen, days.filter { it.groups.isNotEmpty() }, everyDay, byList, day.engine.dayStart(start.plusDays(7)))
+    val everyDay = lists.filter { !day.pauses.covers(it.id, day.today, start.plusDays(6)) }.mapNotNull { list -> daily.count { it.checklistId == list.id }.takeIf { it > 0 }?.let { list to it } }
+    return WeekState(start, day.today, today.overdue, today.stillOpen, days.filter { it.groups.isNotEmpty() }, everyDay, byList, day.engine.dayStart(start.plusDays(7)), day.paused(lists))
 }
 
 /** @param recent the latest rows of each of its items. An item due later this week can be ticked early here too. */
@@ -165,12 +176,13 @@ fun checklistState(day: Day, list: Checklist, sections: List<Section>, items: Li
         val its = history[item.id].orEmpty()
         val current = its.firstOrNull { it.outcome == Outcome.OPEN }
             ?: its.filter { it.periodEnd > day.now }.let { live -> live.lastOrNull { it.dueDate <= day.today } ?: live.firstOrNull() }
-        val next = if (current == null) day.engine.nextDue(item, list, day.today) else null
+        val next = if (current == null) day.pauses.nextDue(day.engine, item, list, day.today) else null
+        val waits = current?.outcome == Outcome.PAUSED || (current == null && next == null && day.engine.nextDue(item, list, day.today) != null)
         val row = ItemRow(
             item, current, current != null && day.engine.isOverdue(item, current, day.now),
             nextDue = next,
             lastTimes = its.map { it.outcome }.filter { it != Outcome.OPEN }.takeLast(7),
-            earlyDue = next?.takeIf { !list.isRoutine && it < weekEnd },
+            earlyDue = next?.takeIf { !list.isRoutine && it < weekEnd }, isPaused = waits,
         )
         opens?.with(row) ?: row
     }

@@ -4,6 +4,7 @@ import io.github.byturns.app.data.Checklist
 import io.github.byturns.app.data.Item
 import io.github.byturns.app.data.Occurrence
 import io.github.byturns.app.data.Outcome
+import io.github.byturns.app.data.Pause
 import java.time.LocalDate
 import java.time.YearMonth
 
@@ -24,6 +25,7 @@ data class ComingRow(val row: ItemRow, val list: Checklist, val day: LocalDate, 
 data class MonthState(
     val month: YearMonth, val today: LocalDate, val overdue: List<ComingRow>, val open: List<ComingRow>, val dueToday: List<ComingRow>,
     val coming: List<ComingRow>, val earlier: List<ComingRow>, val often: List<Pair<Checklist, Int>>, val hasLists: Boolean,
+    val paused: List<Pair<Checklist, Pause>> = emptyList(),
 )
 
 /** @property months this one and the next 11, those with something in them. @property monthly what comes round every month or so. */
@@ -43,9 +45,10 @@ private fun scheduled(lists: List<Checklist>, items: List<Item>): List<Pair<Item
     return items.mapNotNull { item -> byId[item.checklistId]?.let { item to it } }.sortedBy { order[it.second.id] }
 }
 
-private fun oftenIn(day: Day, lists: List<Checklist>, all: List<Pair<Item, Checklist>>): List<Pair<Checklist, Int>> {
+/** @param end the last day the view covers. A list paused until after it has nothing to show. */
+private fun oftenIn(day: Day, end: LocalDate, lists: List<Checklist>, all: List<Pair<Item, Checklist>>): List<Pair<Checklist, Int>> {
     val counts = all.filter { (item, list) -> howOften(day, item, list) == HowOften.OFTEN }.groupingBy { it.second.id }.eachCount()
-    return lists.mapNotNull { list -> counts[list.id]?.let { list to it } }
+    return lists.filter { !day.pauses.covers(it.id, day.today, end) }.mapNotNull { list -> counts[list.id]?.let { list to it } }
 }
 
 private fun coming(day: Day, item: Item, list: Checklist, due: LocalDate, opens: Opens) = ComingRow(
@@ -85,11 +88,11 @@ fun monthState(day: Day, lists: List<Checklist>, items: List<Item>, rows: List<O
             }
         }
         val saved = its.map { it.dueDate }.toSet()
-        for (due in day.engine.dueBetween(item, list, day.today.plusDays(1), month.atEndOfMonth())) if (due !in saved) coming += coming(day, item, list, due, opens)
+        for (due in day.dueBetween(item, list, day.today.plusDays(1), month.atEndOfMonth())) if (due !in saved) coming += coming(day, item, list, due, opens)
     }
     return MonthState(
         month, day.today, overdue.sortedBy { it.day }, open, dueToday, coming.sortedBy { it.day },
-        earlier.sortedBy { it.row.occurrence!!.doneAt?.toLocalDate() ?: it.day }, oftenIn(day, lists, all), lists.isNotEmpty(),
+        earlier.sortedBy { it.row.occurrence!!.doneAt?.toLocalDate() ?: it.day }, oftenIn(day, month.atEndOfMonth(), lists, all), lists.isNotEmpty(), day.paused(lists),
     )
 }
 
@@ -100,6 +103,7 @@ fun monthState(day: Day, lists: List<Checklist>, items: List<Item>, rows: List<O
  */
 fun yearState(day: Day, lists: List<Checklist>, items: List<Item>, rows: List<Occurrence>): YearState {
     val month = YearMonth.from(day.today)
+    val end = month.plusMonths(11).atEndOfMonth()
     val opens = Opens(lists, items)
     val byItem = rows.groupBy { it.itemId }
     val all = scheduled(lists, items)
@@ -110,13 +114,13 @@ fun yearState(day: Day, lists: List<Checklist>, items: List<Item>, rows: List<Oc
         val now = its.filter { it.outcome == Outcome.OPEN }.map { row ->
             month to ComingRow(opens.with(ItemRow(item, row, day.engine.isOverdue(item, row, day.now))), list, row.dueDate, row.periodEnd.toLocalDate().minusDays(1).takeIf { item.schedule.anyDay })
         }
-        now + day.engine.dueBetween(item, list, day.today.plusDays(1), month.plusMonths(11).atEndOfMonth()).filter { it !in saved }
+        now + day.dueBetween(item, list, day.today.plusDays(1), end).filter { it !in saved }
             .map { YearMonth.from(it) to coming(day, item, list, it, opens) }
     }
-    val monthly = all.filter { (item, list) -> howOften(day, item, list) == HowOften.MONTHLY }.map { (item, list) -> ComingRow(opens.with(ItemRow(item, null)), list, day.today) }
+    val monthly = all.filter { (item, list) -> howOften(day, item, list) == HowOften.MONTHLY && !day.pauses.covers(list.id, day.today, end) }.map { (item, list) -> ComingRow(opens.with(ItemRow(item, null)), list, day.today) }
     return YearState(
         month,
         rare.groupBy({ it.first }, { it.second }).toSortedMap().map { (month, its) -> month to its.sortedBy { it.day } },
-        monthly, oftenIn(day, lists, all), lists.isNotEmpty(),
+        monthly, oftenIn(day, end, lists, all), lists.isNotEmpty(),
     )
 }

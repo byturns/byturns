@@ -519,7 +519,7 @@ internal fun PlusMinusRow(inWords: String, @StringRes fewerLabel: Int, @StringRe
 /** Only today or later can be chosen: an earlier first day would fill the days since with "not done". */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun DateField(@StringRes label: Int, date: LocalDate, today: LocalDate, onChoose: (LocalDate) -> Unit) {
+internal fun DateField(@StringRes label: Int, date: LocalDate, today: LocalDate, onChoose: (LocalDate) -> Unit) {
     var open by remember { mutableStateOf(false) }
     ValueRow(label, shortDate(date)) { open = true }
     if (!open) return

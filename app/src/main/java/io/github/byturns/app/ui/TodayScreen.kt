@@ -59,5 +59,6 @@ fun TodayScreen(model: AppViewModel, nav: Navigator, modifier: Modifier) {
             dueRows("hidden/today", hiddenDue, state.today, unfolded, collapsed::contains, onCollapse, model, nav)
             dueRows("hidden/open", hiddenOpen, state.today, unfolded, collapsed::contains, onCollapse, model, nav)
         }
+        pausedRows(state.paused, state.today, nav)
     }
 }

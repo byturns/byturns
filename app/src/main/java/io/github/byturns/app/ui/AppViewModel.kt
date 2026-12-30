@@ -16,6 +16,7 @@ import io.github.byturns.app.data.Outcome
 import io.github.byturns.app.data.Rotation
 import io.github.byturns.app.data.Run
 import io.github.byturns.app.data.Section
+import io.github.byturns.app.schedule.Pauses
 import io.github.byturns.app.text.ListContents
 import io.github.byturns.app.text.TextFormat
 import kotlinx.coroutines.Dispatchers
@@ -53,6 +54,8 @@ data class ItemRow(
     /** How many of its steps have an answer, out of how many. */
     val answered: Int = 0,
     val steps: Int = 0,
+    /** Its list is paused, so it waits: now, or for as long as no one has said when the pause ends. */
+    val isPaused: Boolean = false,
 ) {
     val isDone get() = occurrence?.outcome == Outcome.DONE
     val isBlank get() = occurrence?.outcome == Outcome.OPEN
@@ -95,6 +98,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** The checklist of a reminder that was tapped, until it is on screen. */
     val openList = MutableStateFlow<String?>(null)
     private val day = MutableStateFlow<Day?>(null)
+    val pauses: StateFlow<Pauses?> = store.lists.watchPauses().map { Pauses(it) }.shared()
+    private val days = combine(day.filterNotNull(), pauses.filterNotNull()) { day, pauses -> day.copy(pauses = pauses) }
 
     val look: StateFlow<Look?> = store.lists.watchSettings().map { settings ->
         val byName = settings.associate { it.name to it.value }
@@ -121,28 +126,28 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         shareText(context, TextFormat.write(contents, context.getString(R.string.text_comment), now.today, now.engine))
     }
 
-    val today: StateFlow<TodayState?> = day.filterNotNull().flatMapLatest { day ->
+    val today: StateFlow<TodayState?> = days.flatMapLatest { day ->
         combine(store.lists.watchChecklists(), store.lists.watchItems(), store.history.watchToday(day.today, day.engine.dayStart(day.today), day.startedAt), store.runs.watchProgress()) { lists, items, rows, progress ->
             todayState(day, lists, items, rows, progress.associate { it.runId to it.answered })
         }
     }.flowOn(Dispatchers.Default).shared()
 
     /** Worked out only while This week is on screen, and forgotten after, or it would open with old answers. */
-    val week: StateFlow<WeekState?> = day.filterNotNull().flatMapLatest { day ->
+    val week: StateFlow<WeekState?> = days.flatMapLatest { day ->
         combine(store.lists.watchChecklists(), store.lists.watchItems(), store.history.watchToday(day.today, day.engine.dayStart(day.today), day.startedAt), store.runs.watchProgress()) { lists, items, rows, progress ->
             weekState(day, lists, items, rows, todayState(day, lists, items, rows, progress.associate { it.runId to it.answered }))
         }
     }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(replayExpirationMillis = 0), null)
 
     /** Like [week], only worked out while it is on screen. */
-    val month: StateFlow<MonthState?> = day.filterNotNull().flatMapLatest { day ->
+    val month: StateFlow<MonthState?> = days.flatMapLatest { day ->
         val first = day.today.withDayOfMonth(1)
         combine(store.lists.watchChecklists(), store.lists.watchItems(), store.history.watchSince(first, day.engine.dayStart(first)), store.runs.watchProgress()) { lists, items, rows, progress ->
             monthState(day, lists, items, rows, progress.associate { it.runId to it.answered })
         }
     }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(replayExpirationMillis = 0), null)
 
-    val year: StateFlow<YearState?> = day.filterNotNull().flatMapLatest { day ->
+    val year: StateFlow<YearState?> = days.flatMapLatest { day ->
         combine(store.lists.watchChecklists(), store.lists.watchItems(), store.history.watchToday(day.today, day.engine.dayStart(day.today), day.startedAt)) { lists, items, rows ->
             yearState(day, lists, items, rows)
         }
@@ -188,14 +193,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun checklist(id: String): Flow<ChecklistState?> = day.filterNotNull().flatMapLatest { day ->
+    fun checklist(id: String): Flow<ChecklistState?> = days.flatMapLatest { day ->
         combine(store.lists.watchChecklists(), store.lists.watchSections(id), store.lists.watchItems(), store.history.watchRecent(id), store.runs.watchProgress()) { lists, sections, items, recent, progress ->
             lists.find { it.id == id }?.let { checklistState(day, it, sections, items.filter { item -> item.checklistId == id }, recent, Opens(lists, items, progress.associate { p -> p.runId to p.answered })) }
         }
     }.flowOn(Dispatchers.Default)
 
     /** @param occurrenceId what it was opened from, or null if from Lists. */
-    fun procedure(id: String, occurrenceId: String?): Flow<ChecklistState?> = day.filterNotNull().flatMapLatest { day ->
+    fun procedure(id: String, occurrenceId: String?): Flow<ChecklistState?> = days.flatMapLatest { day ->
         combine(
             combine(store.lists.watchChecklists(), store.lists.watchSections(id), store.lists.watchItems(), ::Triple),
             store.runs.watchRuns(id), store.runs.watchSteps(id), store.runs.watchOccurrences(id),
@@ -206,7 +211,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         store.lists.watchRotations(), store.lists.watchEveryEntry(), store.lists.watchChecklists(), store.runs.watchLastDone(),
     ) { rotations, entries, lists, last -> rotationStates(rotations, entries, lists, last) }.flowOn(Dispatchers.Default).shared()
 
-    fun itemHistory(itemId: String): Flow<HistoryState?> = day.filterNotNull().flatMapLatest { day ->
+    fun itemHistory(itemId: String): Flow<HistoryState?> = days.flatMapLatest { day ->
         combine(store.lists.watchChecklists(), store.lists.watchItems(), store.history.watchItem(itemId), store.runs.watchStep(itemId)) { lists, items, rows, steps ->
             val item = items.find { it.id == itemId }
             val list = lists.find { it.id == item?.checklistId }

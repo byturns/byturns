@@ -91,19 +91,24 @@ class ScheduleEngine(val settings: DaySettings = DaySettings()) {
         val itsPauses = pauses.filter { it.checklistId == checklist.id }
         val saved = RowState(savedAt)
 
-        val changed = history.open
-            .filter { it.outcome == Outcome.OPEN || (it.outcome == Outcome.PAUSED && now < it.periodEnd) }
-            .mapNotNull { row ->
-                val settled = settle(row, item, itsPauses, now, turn)
-                if (settled == row) null else settled.copy(state = saved)
-            }
+        val schedule = scheduleOf(item, checklist)
 
-        val schedule = scheduleOf(item, checklist) ?: return changed
+        val changed = history.open.mapNotNull { row ->
+            val ended = now >= row.periodEnd
+            // Paused when the app last looked, and its time ran out since. Without a pause of this list to go by, as for an
+            // item moved here from another one, it stays as it was.
+            val wasPaused = row.outcome == Outcome.PAUSED && ended
+            if (wasPaused && itsPauses.none { (it.to == null || it.to >= row.dueDate) && (item.keepUntilDone || it.from.atTime(settings.dayStart) < row.periodEnd) }) return@mapNotNull null
+            val settled = settle(row, item, schedule, itsPauses, now, turn)
+            if (settled == row || (wasPaused && settled.outcome == Outcome.PAUSED)) null else settled.copy(state = saved)
+        }
+
+        if (schedule == null) return changed
         val first = firstDay(item, schedule) ?: return changed
         // The first day moves on when a rule changes, so the days before the change aren't filled in by the new rule.
         val from = maxOf(first, history.latestDueDate?.plusDays(1) ?: first)
         val added = dueDates(schedule, from, dayOf(now)).filter { it !in history.doneEarly }
-            .map { due -> settle(newRow(item, checklist, schedule, due, saved), item, itsPauses, now, turn) }
+            .map { due -> settle(newRow(item, checklist, schedule, due, saved), item, schedule, itsPauses, now, turn) }
         return changed + added
     }
 
@@ -182,11 +187,21 @@ class ScheduleEngine(val settings: DaySettings = DaySettings()) {
         )
     }
 
-    private fun settle(row: Occurrence, item: Item, pauses: List<Pause>, now: LocalDateTime, turn: String?): Occurrence {
+    /**
+     * While its list is paused, nothing is open. After that, what was due on a paused day stays paused, and so does what
+     * ran out during the pause, so neither is held against the user. Two kinds come back: what can be done on any day, if
+     * there is time left, and the latest of what has to be kept until done.
+     */
+    private fun settle(row: Occurrence, item: Item, schedule: Schedule?, pauses: List<Pause>, now: LocalDateTime, turn: String?): Occurrence {
         val ended = now >= row.periodEnd
-        // A period that ended during a pause isn't held against the user, but a "keep until done" item stays.
-        val lastDay = row.periodEnd.toLocalDate().minusDays(1)
-        val paused = pauses.cover(row.dueDate) || (ended && !item.keepUntilDone && pauses.cover(lastDay))
+        val today = dayOf(now)
+        fun covered(day: LocalDate) = pauses.any { it.covers(day) }
+        val paused = when {
+            pauses.isEmpty() -> false
+            item.keepUntilDone -> covered(today) || (covered(row.dueDate) && schedule != null && dueDates(schedule, row.dueDate.plusDays(1), today).isNotEmpty())
+            ended -> covered(row.periodEnd.toLocalDate().minusDays(1)) || (!item.schedule.anyDay && covered(row.dueDate))
+            else -> covered(today) || (!item.schedule.anyDay && covered(row.dueDate))
+        }
         val outcome = when {
             paused -> Outcome.PAUSED
             ended && !item.keepUntilDone -> Outcome.NOT_DONE
@@ -215,8 +230,6 @@ class ScheduleEngine(val settings: DaySettings = DaySettings()) {
         Freq.YEARLY -> date.withDayOfYear(1)
         else -> date
     }
-
-    private fun List<Pause>.cover(day: LocalDate) = any { day >= it.from && (it.to == null || day <= it.to) }
 
     /** lib-recur counts months from 0. */
     private fun LocalDate.toAllDay() = DateTime(year, monthValue - 1, dayOfMonth)

@@ -195,7 +195,7 @@ fun ItemLine(
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
                         row.item.text, Modifier.weight(1f, fill = false), style = MaterialTheme.typography.bodyLarge,
-                        color = if (row.isDone || row.isNotDone || !row.canTick) quiet else MaterialTheme.colorScheme.onSurface,
+                        color = if (row.isDone || row.isNotDone || row.isPaused || !row.canTick) quiet else MaterialTheme.colorScheme.onSurface,
                         textDecoration = if (row.isDone) TextDecoration.LineThrough else null,
                     )
                     if (row.item.isKey) KeyTag()
