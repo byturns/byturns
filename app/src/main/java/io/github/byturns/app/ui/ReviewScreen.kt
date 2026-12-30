@@ -5,6 +5,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -14,6 +15,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -27,7 +29,10 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -43,6 +48,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.byturns.app.R
 import io.github.byturns.app.data.Checklist
 import io.github.byturns.app.data.Item
+import kotlinx.coroutines.flow.first
 import java.time.DayOfWeek
 import java.time.format.TextStyle
 
@@ -133,8 +139,20 @@ fun ItemReviewScreen(itemId: String, model: AppViewModel, nav: Navigator) {
 fun NeedsReviewScreen(model: AppViewModel, nav: Navigator, undo: UndoBar) {
     val slips = model.needsReview.collectAsStateWithLifecycle().value ?: return
     val deleted = stringResource(R.string.deleted)
+    val scroll = rememberLazyListState()
+    // The list keeps its place, so one that undo brings back above it would be out of sight.
+    val ids = slips.map { it.item.id }
+    var before by remember { mutableStateOf(ids) }
+    LaunchedEffect(ids) {
+        val back = ids.indexOfFirst { it !in before }
+        before = ids
+        if (back < 0) return@LaunchedEffect
+        snapshotFlow { scroll.layoutInfo.totalItemsCount }.first { it == ids.size }
+        val its = scroll.layoutInfo.visibleItemsInfo.find { it.index == back }
+        if (its == null || its.offset < 0 || its.offset + its.size > scroll.layoutInfo.viewportEndOffset) scroll.animateScrollToItem(back)
+    }
     Scaffold(topBar = { BackBar(stringResource(R.string.needs_review), nav::back) { UndoButtons(model) } }, snackbarHost = { SnackbarHost(undo.host) }) { padding ->
-        LazyColumn(Modifier.padding(padding).fillMaxSize(), contentPadding = listPadding) {
+        LazyColumn(Modifier.padding(padding).fillMaxSize(), scroll, contentPadding = listPadding) {
             if (slips.isEmpty()) item("empty", "text") {
                 Text(stringResource(R.string.needs_review_empty), Modifier.padding(horizontal = sideMargin + 6.dp, vertical = 20.dp), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
@@ -159,7 +177,8 @@ private fun SlipCard(slip: Slip, onKeep: () -> Unit, onChange: () -> Unit, onRem
     }
     Text(slip.inWords(), style = MaterialTheme.typography.bodyMedium)
     Text(slip.list.name + " · " + repeatOf(slip.item, slip.list), style = MaterialTheme.typography.bodySmall, color = quiet)
-    Row(Modifier.fillMaxWidth(), Arrangement.End) {
+    // They wrap when the phone's text is large.
+    FlowRow(Modifier.fillMaxWidth(), Arrangement.End) {
         TextButton(onRemove) { Text(stringResource(R.string.remove), color = MaterialTheme.colorScheme.error) }
         TextButton(onChange) { Text(stringResource(R.string.change)) }
         TextButton(onKeep) { Text(stringResource(R.string.keep)) }
