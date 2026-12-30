@@ -63,7 +63,8 @@ class Store(private val db: ByturnsDatabase, private val clock: () -> ZonedDateT
         val saved = item.copy(position = position, schedule = item.schedule.countedFrom(old?.schedule, today), state = RowState(now.toInstant()))
         // Nothing was changed, so there is nothing to undo.
         if (saved.copy(state = old?.state ?: saved.state) == old) return
-        lists.save(saved)
+        // A changed item starts afresh in Needs review.
+        lists.save(if (old == null) saved else saved.copy(reviewedOn = today))
         if (old != null && (moved || old.schedule.differsFrom(item.schedule))) takeBackOpen(old, now, today)
     }
 
@@ -113,6 +114,9 @@ class Store(private val db: ByturnsDatabase, private val clock: () -> ZonedDateT
         lists.saveItems(lists.items().filter { it.sectionId == section.id }.map { it.copy(sectionId = null, state = state) })
         lists.saveSections(listOf(section.copy(state = state.copy(deletedAt = now.toInstant()))))
     }
+
+    /** From Needs review: it stays as it is, and what slipped until now no longer counts. */
+    suspend fun keep(itemId: String) = change { now, today -> lists.item(itemId)?.let { lists.save(it.copy(reviewedOn = today, state = RowState(now.toInstant()))) } }
 
     suspend fun deleteItem(id: String) = change { now, _ -> lists.deleteItem(id, now.toInstant()) }
 

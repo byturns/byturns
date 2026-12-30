@@ -185,6 +185,18 @@ interface OccurrenceDao {
     )
     suspend fun takeBackOpen(itemId: String, keepUntilDone: Boolean, today: LocalDate, localNow: LocalDateTime, now: Instant)
 
+    /** What became of every time that counts, for Review. */
+    @Query("SELECT item_id, due_date, outcome FROM occurrences WHERE deleted_at IS NULL AND outcome IN ('DONE', 'NOT_DONE', 'SKIPPED') AND due_date BETWEEN :from AND :to")
+    fun watchAnswers(from: LocalDate, to: LocalDate): Flow<List<Answer>>
+
+    /** What each item was not done or skipped for since it was last done. */
+    @Query(
+        "SELECT o.item_id, o.due_date, o.outcome FROM occurrences o LEFT JOIN " +
+            "(SELECT item_id, MAX(due_date) AS last_done FROM occurrences WHERE deleted_at IS NULL AND outcome = 'DONE' GROUP BY item_id) d ON d.item_id = o.item_id " +
+            "WHERE o.deleted_at IS NULL AND o.outcome IN ('NOT_DONE', 'SKIPPED') AND (d.last_done IS NULL OR o.due_date > d.last_done)",
+    )
+    fun watchSlips(): Flow<List<Answer>>
+
     /** How far each item is filled in. One done early says nothing about the days before it, so it doesn't count. */
     @Query("SELECT item_id, MAX(due_date) AS due_date FROM occurrences WHERE deleted_at IS NULL AND (done_at IS NULL OR done_at >= due_date) GROUP BY item_id")
     suspend fun latestDueDates(): List<ItemDueDate>
@@ -243,6 +255,13 @@ interface RunDao {
     )
     fun watchStep(itemId: String): Flow<List<StepTime>>
 
+    /** What became of each step, the times its procedure was done. */
+    @Query(
+        "SELECT s.item_id, r.day AS due_date, s.outcome FROM run_steps s JOIN runs r ON r.id = s.run_id " +
+            "WHERE s.deleted_at IS NULL AND r.deleted_at IS NULL AND r.outcome = 'DONE' AND s.outcome != 'OPEN' AND r.day BETWEEN :from AND :to",
+    )
+    fun watchStepAnswers(from: LocalDate, to: LocalDate): Flow<List<Answer>>
+
     /** The last day each procedure was done. */
     @Query("SELECT procedure_id, MAX(day) AS day FROM runs WHERE deleted_at IS NULL AND outcome = 'DONE' GROUP BY procedure_id")
     fun watchLastDone(): Flow<List<LastDone>>
@@ -254,6 +273,9 @@ data class LastDone(@ColumnInfo(name = "procedure_id") val procedureId: String, 
 
 /** @property periodEnd null for a run that was opened from Lists: it ends with its day. */
 data class StepTime(@Embedded val step: RunStep, val day: LocalDate, @ColumnInfo(name = "period_end") val periodEnd: LocalDateTime?)
+
+/** What became of one time an item or a step was due. */
+data class Answer(@ColumnInfo(name = "item_id") val itemId: String, @ColumnInfo(name = "due_date") val dueDate: LocalDate, val outcome: Outcome)
 
 data class ItemDueDate(
     @ColumnInfo(name = "item_id") val itemId: String,

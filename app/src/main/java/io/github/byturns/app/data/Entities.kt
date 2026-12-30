@@ -168,6 +168,8 @@ data class Item(
     @ColumnInfo(name = "tags", defaultValue = "") val tags: String = "",
     /** Only for a step in a procedure. */
     @Embedded val hold: Hold = Hold(),
+    /** The day the user last decided to keep it as it is, or changed it. What slipped up to then no longer counts against it. */
+    @ColumnInfo(name = "reviewed_on") val reviewedOn: LocalDate? = null,
     @Embedded val state: RowState,
 ) {
     val tagList get() = tags.split(' ').filter { it.isNotEmpty() }

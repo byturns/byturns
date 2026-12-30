@@ -159,7 +159,7 @@ class AddPlanTest {
         store.add(store.plan("# Chores\nBins every tue 19:00 !key !keep !remind-30m #kitchen\n> Green one\nHoover every sat\n> Upstairs"))
         val (bins, hoover) = store.lists.items()
         store.add(store.plan("# Chores\nBins\n> Black one\n> and green"))
-        assertEquals(bins.copy(note = "Black one\nand green", state = item("Bins").state), item("Bins"))
+        assertEquals(bins.copy(note = "Black one\nand green", state = item("Bins").state, reviewedOn = now.toLocalDate()), item("Bins"))
         store.add(store.plan("# Chores\nBins every wed"))
         assertEquals("FREQ=WEEKLY;BYDAY=WE" to bins.schedule.time, item("Bins").schedule.let { it.rule to it.time })
         store.add(store.plan("# Chores\nBins 20:00 !remind-1d-18:00 #out\n>"))
