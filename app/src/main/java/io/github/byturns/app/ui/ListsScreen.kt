@@ -50,6 +50,7 @@ fun ListsScreen(model: AppViewModel, nav: Navigator, modifier: Modifier) {
     val items = model.items.collectAsStateWithLifecycle().value ?: return
     val rotations = model.rotations.collectAsStateWithLifecycle().value ?: return
     val today = model.today.collectAsStateWithLifecycle().value
+    val pauses = model.pauses.collectAsStateWithLifecycle().value ?: return
     val context = LocalContext.current
     val counts = remember(items) { items.groupingBy { it.checklistId }.eachCount() }
     if (lists.isEmpty()) return EmptyScreen(R.string.lists_empty, R.string.new_checklist, modifier, R.string.paste_list to { nav.open("addText/") }) { nav.open("editList") }
@@ -59,13 +60,14 @@ fun ListsScreen(model: AppViewModel, nav: Navigator, modifier: Modifier) {
             val count = counts[list.id] ?: 0
             var menu by remember { mutableStateOf(false) }
             // All of it is in the list's own three dots as well.
-            val choices = model.markAllChoices(today?.dueIn(list.id).orEmpty()) + listOf(
+            val pause = today?.let { pauses.current(list.id, it.today) }
+            val choices = model.markAllChoices(today?.dueIn(list.id).orEmpty()) + today?.let { pauseChoices(list, pause, it.today, model, nav) }.orEmpty() + listOf(
                 R.string.add_several to { nav.open("addText/${list.id}") },
                 R.string.edit_checklist to { nav.open("editList/${list.id}") },
                 R.string.share_as_text to { model.share(context, listOf(list)) },
             )
             Box {
-                ListLine(list, Modifier.combinedClickable(onLongClickLabel = stringResource(R.string.more_choices), onLongClick = { menu = true }) { nav.open("list/${list.id}") }) {
+                ListLine(list, Modifier.combinedClickable(onLongClickLabel = stringResource(R.string.more_choices), onLongClick = { menu = true }) { nav.open("list/${list.id}") }, pause?.inWords(today.today)) {
                     Text(pluralStringResource(if (list.isProcedure) R.plurals.step_count else R.plurals.item_count, count, count), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 ChoicesMenu(menu, { menu = false }, choices, start = 36.dp)
@@ -81,13 +83,14 @@ fun ListsScreen(model: AppViewModel, nav: Navigator, modifier: Modifier) {
 }
 
 @Composable
-private fun ListLine(list: Checklist, modifier: Modifier = Modifier, end: @Composable () -> Unit) = Column(modifier) {
+private fun ListLine(list: Checklist, modifier: Modifier = Modifier, pause: String? = null, end: @Composable () -> Unit) = Column(modifier) {
     Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = sideMargin + 6.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         ColourDot(ListColour.of(list.colour).color, 12)
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
             Text(list.name, style = MaterialTheme.typography.bodyLarge)
             Text(list.kindInWords(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (pause != null) Text(pause, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
         }
         end()
     }

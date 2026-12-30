@@ -166,6 +166,7 @@ fun AppUi(model: AppViewModel) {
                     "history" -> HistoryScreen(id, model, nav)
                     "newItem" -> EditItemScreen(null, id.ifEmpty { null }, model, nav, undo)
                     "addText" -> AddTextScreen(id, model, nav)
+                    "pause" -> PauseScreen(id, model, nav)
                     Navigator.SEARCH -> SearchScreen(model, nav)
                     Navigator.REORDER_LISTS -> ReorderListsScreen(model, nav)
                     Navigator.REMINDERS -> RemindersScreen(model, nav)
@@ -220,10 +221,16 @@ private fun Tabs(place: String, model: AppViewModel, nav: Navigator, undo: UndoB
                 else -> if (place != Navigator.LISTS || lists.orEmpty().size < 2) null else R.string.reorder_lists to { nav.open(Navigator.REORDER_LISTS) }
             }
             val share = if (place != Navigator.LISTS || lists.isNullOrEmpty()) null else R.string.share_lists to { model.share(context, lists.orEmpty()) }
+            val paused = model.today.collectAsStateWithLifecycle().value?.paused.orEmpty().map { it.first.id }
+            val pausing = if (place != Navigator.LISTS || lists.orEmpty().all { it.isProcedure }) emptyList() else listOfNotNull(
+                R.string.pause_lists to { nav.open("pause/") },
+                if (paused.size < 2) null else R.string.resume_all to { model.launch { model.store.resume(paused) } },
+            )
             val title = if (place == Navigator.WEEK) view.title() else stringResource(tabs.first { it.place == place }.label)
             TabBar(title, model, nav, *listOfNotNull(
                 if (blank.isEmpty()) null else R.string.mark_rest to { markingRest = true },
                 if (place == Navigator.LISTS || collapse == null) null else finishedChoice(model), collapse, share, if (place == Navigator.LISTS || view == ComingView.YEAR) null else detailsChoice(model),
+                *pausing.toTypedArray(),
             ).toTypedArray())
         },
         bottomBar = {

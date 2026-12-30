@@ -504,6 +504,30 @@
     <string name="day_start_note">%1$s. Until then, ticks count for the day before</string>
     <string name="week_start">A week starts on</string>
 
+    <!-- Pausing lists -->
+    <string name="pause">Pause</string>
+    <string name="pause_lists">Pause lists</string>
+    <string name="pause_note">For a holiday or an illness. Nothing in a paused list comes up, and the days don’t count against you.</string>
+    <string name="first_day_off">First paused day</string>
+    <string name="last_day_off">Last paused day</string>
+    <string name="pause_until">Until</string>
+    <string name="until_resumed">I resume it</string>
+    <string name="until_a_day">A day I choose</string>
+    <string name="back_on">Back on %1$s</string>
+    <string name="which_lists">Which lists</string>
+    <string name="all_lists">All lists</string>
+    <string name="resume">Resume</string>
+    <string name="resume_all">Resume all lists</string>
+    <string name="change_pause">Change the pause</string>
+    <string name="call_off_pause">Cancel the pause</string>
+    <string name="paused_lists">Paused</string>
+    <!-- After a list’s name, under the heading "Paused" -->
+    <string name="back_day">back %1$s</string>
+    <string name="paused_until_resumed">Paused until you resume it</string>
+    <string name="paused_back">Paused, back on %1$s</string>
+    <string name="pause_from">Pauses on %1$s</string>
+    <string name="pause_from_back">Pauses on %1$s, back on %2$s</string>
+
     <!-- List colours, as read out -->
     <string name="colour_red">Red</string>
     <string name="colour_peach">Peach</string>

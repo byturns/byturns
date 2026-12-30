@@ -60,6 +60,7 @@ fun WeekScreen(model: AppViewModel, nav: Navigator, modifier: Modifier) {
                 dueRows("hidden/day/$day", groups, day, unfolded, isCollapsed(day), onCollapse(day), model, nav)
             }
         }
+        pausedRows(state.paused, state.today, nav)
     }
 }
 

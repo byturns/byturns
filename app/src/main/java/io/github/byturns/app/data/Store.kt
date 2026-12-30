@@ -160,6 +160,29 @@ class Store(private val db: ByturnsDatabase, private val clock: () -> ZonedDateT
         if (next?.id != rotation.currentEntryId) lists.save(rotation.copy(currentEntryId = next?.id, state = RowState(now.toInstant())))
     }
 
+    /**
+     * Pauses lists, as one change to undo. A pause they are in, or have coming, gives way to this one.
+     *
+     * @param to the last paused day, or null until they are resumed.
+     */
+    suspend fun pause(listIds: Collection<String>, from: LocalDate, to: LocalDate?) = change { now, today ->
+        val first = maxOf(from, today)
+        if (to != null && to < first) return@change
+        endPauses(listIds, now, today)
+        lists.savePauses(listIds.map { Pause(checklistId = it, from = first, to = to, state = RowState(now.toInstant())) })
+    }
+
+    /** What is due today comes back. A pause that hasn't started is called off. */
+    suspend fun resume(listIds: Collection<String>) = change { now, today -> endPauses(listIds, now, today) }
+
+    /** The days already paused stay so, as they say why nothing was done on them. */
+    private suspend fun endPauses(listIds: Collection<String>, now: ZonedDateTime, today: LocalDate) {
+        val state = RowState(now.toInstant())
+        lists.savePauses(lists.pauses().filter { it.checklistId in listIds && (it.to == null || it.to >= today) }.map {
+            if (it.from >= today) it.copy(state = state.copy(deletedAt = state.changedAt)) else it.copy(to = today.minusDays(1), state = state)
+        })
+    }
+
     suspend fun saveSetting(name: String, value: String) = lists.save(Setting(name, value, RowState(now().toInstant())))
 
     /** Reads and saves in one go, so two quick taps can't undo each other. */
@@ -189,6 +212,7 @@ class Store(private val db: ByturnsDatabase, private val clock: () -> ZonedDateT
             lists.everyChecklist().associateBy { it.id }, lists.everySection().associateBy { it.id },
             lists.everyItem().associateBy { it.id }, lists.everyRotation().associateBy { it.id },
             occurrences, lists.everyEntry().associateBy { it.id }, someRuns, inParts(someRuns.keys, runs::stepsOf).associateBy { it.id },
+            lists.everyPause().associateBy { it.id },
         )
     }
 
@@ -204,6 +228,7 @@ class Store(private val db: ByturnsDatabase, private val clock: () -> ZonedDateT
         lists.saveSections(all(rows.sections, instead.sections, { it.copy(state = it.state.dated()) }, { it.copy(state = gone) }))
         lists.saveRotations(all(rows.rotations, instead.rotations, { it.copy(state = it.state.dated()) }, { it.copy(state = gone) }))
         lists.saveEntries(all(rows.entries, instead.entries, { it.copy(state = it.state.dated()) }, { it.copy(state = gone) }))
+        lists.savePauses(all(rows.pauses, instead.pauses, { it.copy(state = it.state.dated()) }, { it.copy(state = gone) }))
         lists.saveItems(all(rows.items, instead.items, { it.copy(state = it.state.dated()) }, { it.copy(state = gone) }))
         history.save(all(rows.occurrences, instead.occurrences, { it.copy(state = it.state.dated()) }, { it.copy(state = gone) }))
         runs.save(all(rows.runs, instead.runs, { it.copy(state = it.state.dated()) }, { it.copy(state = gone) }))

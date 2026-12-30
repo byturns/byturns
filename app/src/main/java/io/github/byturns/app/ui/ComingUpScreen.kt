@@ -95,6 +95,7 @@ private fun MonthView(model: AppViewModel, nav: Navigator) {
             if (isOpen) lookRows("earlier", state.earlier, nav) { it.whatBecameOfIt() }
         }
         oftenRows(state.often, "often" in opened.asCollapsed(), nav) { toggle("often") }
+        pausedRows(state.paused, state.today, nav)
     }
 }
 
